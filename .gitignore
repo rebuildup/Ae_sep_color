@@ -56,3 +56,4 @@ Thumbs.db
 # ref harness build artifacts
 ref/build/
 core/target/
+.tmp/
