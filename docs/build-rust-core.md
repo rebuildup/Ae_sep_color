@@ -19,7 +19,7 @@ cargo build --release
   - macOS: `core/target/release/librender_ffi.a`（staticlib）+ `librender_ffi.dylib`
 - ホスト層がリンクするのは **staticlib のみ**（AEプラグインは単一バイナリ配布）。
 - `cargo test --workspace`（+ `--release`）で SDK 不要の全試験
-  （golden 43エントリ等価・契約・property・失敗注入・並行）が実行できる。
+  （golden 49エントリ等価・契約・property・失敗注入・並行）が実行できる。
 
 ## 1. Windows（`Win/sep_color.sln` → `sep_color.vcxproj`）
 

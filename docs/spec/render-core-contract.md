@@ -152,11 +152,13 @@ alpha位置(先頭)の特定のみが意味を持つ。本解釈の逸脱は監�
 
 ## 6. 等価性検証（golden）
 
-- `verify/golden/`: 15ケース×深度（43エントリ）。旧カーネル（ref harness が
+- `verify/golden/`: 17ケース×深度（49エントリ。`float_extremes` は32bppのみ）。旧カーネル（ref harness が
   `ref/old/sep_color.cpp` から抽出・`-O2` ビルド）が出力した期待値と、Rustコアの出力を比較。
 - 入力: 固定LCG入力 + 水平/斜線(0°/37°/90°)、半径0/極小(0.05)/画面外/全域/コーナー/
   負anchor+半径3000、半透明、余白付きstride（in+8/out+16）、downsample 0.5、
-  ブレンド方向検証用ユニフォーム入力、32bpp負値・白超え（`float_extremes`）。
+  ブレンド方向検証用ユニフォーム入力、効果色緑/青（`circle_normal_green`/
+  `line_diag_blue` — 深度16bppの32895超過保存にも関与）、32bpp負値・白超え
+  （`float_extremes`）。
 - 8/16bpp: **全バイト完全一致**（行padding含む — paddingは出力初期化ストリームの
   まま保存されることも検証）。32bpp: 許容差 max_abs_err ≤ 1e-6（事前定義）。
   2027-01-01時点の実測は**全深度で完全一致（誤差0、差分画素0）**。
@@ -184,7 +186,7 @@ alpha位置(先頭)の特定のみが意味を持つ。本解釈の逸脱は監�
 
 1. `cargo fmt --check` / `cargo clippy --workspace -- -D warnings` / `cargo test --workspace`
    / `cargo test --workspace --release` — 全green
-2. golden等価試験 green（反例含む43エントリ）
+2. golden等価試験 green（反例含む49エントリ）
 3. 契約試験 green（§1〜§4の固定）
 4. 並行・失敗注入試験 green
 5. bench結果保存（`verify/bench/results-*.json`）と主要負荷での改善証明（ADR-0005）

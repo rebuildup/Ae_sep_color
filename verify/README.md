@@ -8,7 +8,7 @@
 
 | path | 役割 | 状態 |
 | --- | --- | --- |
-| `golden/` | 旧カーネル（ref harness, -O2）が生成した固定入力と期待値のraw dump + manifest.json。**43エントリ全深度でRustコアとバイト完全一致**（`core/render-core/tests/golden.rs`、CIで再生成照合） | 実装済み |
+| `golden/` | 旧カーネル（ref harness, -O2）が生成した固定入力と期待値のraw dump + manifest.json。**49エントリ全深度でRustコアとバイト完全一致**（`core/render-core/tests/golden.rs`、CIで再生成照合） | 実装済み |
 | `aexlo/` | 旧SHA版と候補版のバイナリを別プロセスでロードし同一入力描画・差分比較するドライバ（aexlo使用、win x64 / mac arm64 専用） | 実装済み（win/macでのみcompile・実行可 = 本環境ではNOT_RUN。API最終確認は初回CI実行時） |
 | `ae-a8n/` | 実AE手順スクリプト（`run.sh`）と期待結果（`expected-results.md`） | 実装済み（AE入りホスト必要 = 本環境ではNOT_RUN） |
 | `bench/` | criterion kernel bench（`core/render-core/benches/kernel.rs`）の結果集計（`aggregate.ts`）と保存済み結果（`results-*.json`） | 実装済み |
