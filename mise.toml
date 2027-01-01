@@ -1,13 +1,30 @@
-# Auxiliary project-local tooling; AE SDK/build toolchain ownership is unchanged.
+# Project-local tooling. AE SDK/build toolchain ownership is unchanged.
+# Skills: pinned by skills-lock.json (see docs/adr/0001-aude-skills-adoption.md).
 
 [tools]
-bun = "1.4.2"
-
-[tasks.skills-list]
-run = "bunx skills add rebuildup/project-init --list"
+bun = "1.4.5"
 
 [tasks.skills-bootstrap]
-run = "bunx skills add rebuildup/project-init --skill '*' --agent claude-code --agent codex -y"
+description = "Restore pinned agent skills from skills-lock.json"
+run = "bunx skills install --frozen-lockfile"
 
 [tasks.skills-update]
+description = "Update pinned skills to latest upstream commits"
 run = "bunx skills update -p -y"
+
+# FIXME(#4): `test:core` runs the SDK-free Rust core checks once the core/
+# workspace lands in the render-core migration PR (Issue #4). Until then it
+# exits 0 with a note instead of failing on a missing Cargo.toml.
+[tasks."test:core"]
+description = "Run SDK-free Rust core checks (fmt/clippy/test); no-op until core/ exists"
+run = """
+if [ ! -f core/Cargo.toml ]; then
+  echo "core/ not present yet; skipping (see docs/adr/0003-verification-plan.md)"
+  exit 0
+fi
+cd core
+cargo fmt --check
+cargo clippy --workspace -- -D warnings
+cargo test --workspace
+cargo test --workspace --release
+"""
