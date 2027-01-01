@@ -1,0 +1,57 @@
+# SDK-free Rust core checks.
+#
+# The core/ Rust workspace lands in a later issue (#4: render-core migration,
+# #6: optimization). Until core/Cargo.toml exists this workflow exits green
+# after the detection step instead of failing on a missing Cargo.toml.
+# See docs/adr/0003-verification-plan.md for the verification plan and the
+# rationale for keeping this SDK-free.
+#
+# Heavy benches and the aexlo comparison run only via workflow_dispatch; those
+# jobs are added together with the verify/ implementations in Issues #4/#6.
+
+name: core
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect core/ workspace
+        id: has-core
+        run: |
+          if [ -f core/Cargo.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "core/ not present yet; skipping cargo steps (see docs/adr/0003-verification-plan.md)"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.has-core.outputs.present == 'true'
+        with:
+          components: rustfmt, clippy
+
+      - name: Format
+        if: steps.has-core.outputs.present == 'true'
+        working-directory: core
+        run: cargo fmt --check
+
+      - name: Clippy
+        if: steps.has-core.outputs.present == 'true'
+        working-directory: core
+        run: cargo clippy --workspace -- -D warnings
+
+      - name: Test (debug)
+        if: steps.has-core.outputs.present == 'true'
+        working-directory: core
+        run: cargo test --workspace
+
+      - name: Test (release)
+        if: steps.has-core.outputs.present == 'true'
+        working-directory: core
+        run: cargo test --workspace --release
