@@ -503,6 +503,8 @@ int main(int argc, char **argv)
             manifest += line;
             snprintf(line, sizeof(line), "    \"origin\": [%d, %d],\n", c.anchor_x, c.anchor_y);
             manifest += line;
+            snprintf(line, sizeof(line), "    \"out_fill_seed\": %u,\n", out_fill_seed);
+            manifest += line;
             snprintf(line, sizeof(line), "    \"params\": {\"mode\": %d, \"angle_deg\": %.17g, \"anchor\": [%d, %d], "
                                           "\"radius\": %.17g, \"color\": [%d, %d, %d], "
                                           "\"dsx\": [%ld, %ld], \"dsy\": [%ld, %ld]},\n",

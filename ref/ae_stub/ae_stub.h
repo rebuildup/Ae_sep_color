@@ -93,9 +93,11 @@ inline PF_Err ref_pf_copy_world(PF_EffectWorld *src, PF_EffectWorld *dst, void *
 {
     (void)e0;
     (void)e1;
-    const size_t pixel_bytes = (((dst->world_flags & PF_WorldFlag_FLOAT) != 0)     ? 4u
-                                 : ((dst->world_flags & PF_WorldFlag_DEEP) != 0) ? 2u
-                                                                                 : 1u);
+    // Pixel size = 4 channels x channel size (1/2/4 bytes per channel).
+    const size_t channel_bytes = (((dst->world_flags & PF_WorldFlag_FLOAT) != 0)     ? 4u
+                                   : ((dst->world_flags & PF_WorldFlag_DEEP) != 0) ? 2u
+                                                                                   : 1u);
+    const size_t pixel_bytes = 4u * channel_bytes;
     char *s = static_cast<char *>(src->data);
     char *d = static_cast<char *>(dst->data);
     for (A_long y = 0; y < dst->height; ++y) {

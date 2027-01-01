@@ -43,18 +43,18 @@ $(INC): extract.sh $(SRC)
 	mkdir -p build
 	./extract.sh $(SRC) $@ $(MARKERS)
 
-build/old_kernel.o: src/old_kernel.cpp $(INC)
+build/old_kernel.o: src/old_kernel.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-build/golden_main.o: src/golden_main.cpp $(INC)
+build/golden_main.o: src/golden_main.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h ref_abi.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) \
 		-DREF_BASELINE_SHA='"$(BASELINE_SHA)"' \
 		-DREF_GENERATED_BY='"$(GENERATED_BY)"' \
 		-c -o $@ $<
 
-build/ref_abi.o: src/ref_abi.cpp $(INC)
+build/ref_abi.o: src/ref_abi.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h ref_abi.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
