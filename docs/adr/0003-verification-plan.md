@@ -15,7 +15,7 @@ Issue #4 の実装PRで即座に埋められる状態にする。「対応外や
 | 層 | 入口 | 対象 | 実行環境 | 本Issue時点の状態 |
 | --- | --- | --- | --- | --- |
 | 局所試験 | `mise run test:core` / `.github/workflows/core.yml` | core/ Rust workspace（fmt/clippy/test, golden等価・契約・並行・失敗注入） | ubuntu-latest（SDK不要） | 雛形のみ。core/ は Issue #4 で追加されるため cargo 実行は skip 条件付き |
-| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | 入口雛形のみ。実装は Issue #4 |
+| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | Issue #4 でdriver実装済み（**aexlo 0.4.0 API**、監督裁定 2027-01-01 で crates.io `=0.4.0` にpin、Cargo.lock commit・CI `--locked`）。Linuxではcompile可能（core.yml `aexlo-check` jobでpush/PRごとに`cargo check --locked` green）。描画実行はwin/macのみ = 本環境ではNOT_RUN |
 | 実AE検証 | `verify/ae-a8n/` | 実AEでプロジェクト開き・値読戻し・変更・描画・固有条件確認 | AE入りの macOS/Windows host | 入口雛形のみ。本環境にhostなし |
 | 性能 | `verify/bench/` | criterion（kernel）+ 実バイナリ旧vs新 | 局所=ubuntu CI / 全体=SDKtoken更新後 | 雛形のみ |
 
@@ -52,8 +52,10 @@ Issue #4 の実装PRで即座に埋められる状態にする。「対応外や
 
 - verify/golden/, verify/aexlo/, verify/ae-a8n/, verify/bench/ の中身は
   Issue #4（描画コア・最適化）で実装する。基盤整備だけで閉じない。
-- core.yml の cargo 実行は core/ 検出時のみ有効（guard step）。Issue #4 で core/ が
-  追加された時点で全ステップが実行される。
+- core.yml の cargo 実行は core/ 検出guard付き（Issue #4 で core/ が追加された時点で全ステップが実行される）。
+  → **2027-01-01 追記（Issue #4 実装PR）**: core/ 追加に伴いguardを撤去し、cargo各stepは
+  無条件で実行される。あわせて golden 再生成（`make -C ref golden` + `git diff --exit-code`）
+  が恒久stepとして追加された。CI実行は run 53096292558 以降 success。
 ## runner 移行記録（macos-14 → macos-26）
 
 - GitHub Actions の `macos-14` runner label は **2026-11-02 に retire 済み**。

@@ -149,8 +149,8 @@
       <RandomizedBaseAddress>false</RandomizedBaseAddress>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
-      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <TargetMachine>MachineX64</TargetMachine>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
@@ -159,6 +159,10 @@
     <Bscmake>
       <OutputFile>$(IntDir)$(TargetName).bsc</OutputFile>
     </Bscmake>
+    <PreBuildEvent>
+      <Message>Building the Rust render core (render_ffi staticlib)</Message>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+    </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -211,8 +215,8 @@
       <RandomizedBaseAddress>true</RandomizedBaseAddress>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
-      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <ModuleDefinitionFile>sep_color.def</ModuleDefinitionFile>
@@ -220,6 +224,10 @@
     <Bscmake>
       <OutputFile>$(IntDir)$(TargetName).bsc</OutputFile>
     </Bscmake>
+    <PreBuildEvent>
+      <Message>Building the Rust render core (render_ffi staticlib)</Message>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+    </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -274,8 +282,8 @@
       <RandomizedBaseAddress>false</RandomizedBaseAddress>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
-      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <TargetMachine>MachineX64</TargetMachine>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
@@ -284,6 +292,10 @@
     <Bscmake>
       <OutputFile>$(IntDir)$(TargetName).bsc</OutputFile>
     </Bscmake>
+    <PreBuildEvent>
+      <Message>Building the Rust render core (render_ffi staticlib)</Message>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+    </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -337,8 +349,8 @@
       <RandomizedBaseAddress>true</RandomizedBaseAddress>
       <DataExecutionPrevention>
       </DataExecutionPrevention>
-      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <ModuleDefinitionFile>sep_color.def</ModuleDefinitionFile>
@@ -346,6 +358,10 @@
     <Bscmake>
       <OutputFile>$(IntDir)$(TargetName).bsc</OutputFile>
     </Bscmake>
+    <PreBuildEvent>
+      <Message>Building the Rust render core (render_ffi staticlib)</Message>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+    </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -386,6 +402,7 @@ cl /D "MSWindows" /EP $(IntDir)%(Filename).rrc &gt;               "$(ProjectDir)
   <ItemGroup>
     <ClInclude Include="..\..\..\Headers\AE_PluginData.h" />
     <ClInclude Include="..\sep_color.h" />
+    <ClInclude Include="..\sep_color_core_abi.h" />
     <ClInclude Include="..\sep_color_Strings.h" />
     <ClInclude Include="..\..\..\Headers\A.h" />
     <ClInclude Include="..\..\..\Headers\AE_Effect.h" />

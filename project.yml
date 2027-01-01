@@ -27,6 +27,8 @@ targets:
     product: sep_color.plugin
     sources:
       - path: sep_color.cpp
+      - path: sep_color_core_abi.h
+        buildPhase: none
       - path: sep_color_Strings.cpp
       - path: sep_colorPiPL.r
       - path: Mac/sep_color.plugin-Info.plist
@@ -40,6 +42,14 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: Mac/sep_color.plugin-Info.plist
+        # Rust render core (Issue #4): link the render_ffi staticlib built by
+        # the preBuildScripts phase below. See docs/spec/render-core-contract.md.
+        LIBRARY_SEARCH_PATHS:
+          - "$(SRCROOT)/core/target/release"
+          - "$(inherited)"
+        OTHER_LDFLAGS:
+          - "-lrender_ffi"
+          - "$(inherited)"
         PRODUCT_BUNDLE_IDENTIFIER: com.adobe.AfterEffects.sep_color
         WRAPPER_EXTENSION: plugin
         GENERATE_INFOPLIST_FILE: NO
@@ -86,6 +96,26 @@ targets:
           ONLY_ACTIVE_ARCH: NO
           ARCHS: "arm64 x86_64"
           GCC_OPTIMIZATION_LEVEL: s
+
+    # Rust render core (Issue #4): build the staticlib before compiling the
+    # C++ host so the linker finds librender_ffi.a. The legacy project is a
+    # universal binary (Release: "arm64 x86_64"), so the Rust core mirrors
+    # that: build both apple targets and merge them with lipo.
+    preBuildScripts:
+      - name: Build Rust render core (universal render_ffi staticlib)
+        outputFiles:
+          - "$(SRCROOT)/core/target/release/librender_ffi.a"
+        script: |
+          set -euo pipefail
+          cd "${SRCROOT}/core"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create \
+            -output target/release/librender_ffi.a \
+            target/aarch64-apple-darwin/release/librender_ffi.a \
+            target/x86_64-apple-darwin/release/librender_ffi.a
 
 schemes:
   sep_color:

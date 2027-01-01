@@ -1,14 +1,15 @@
-# SDK-free Rust core checks.
+# SDK-free Rust core checks + golden fixture reproducibility.
 #
-# The core/ Rust workspace lands in the render-core issue (Issue #4,
-# optimization included as an acceptance item). Until core/Cargo.toml
-# exists this workflow exits green
-# after the detection step instead of failing on a missing Cargo.toml.
-# See docs/adr/0003-verification-plan.md for the verification plan and the
-# rationale for keeping this SDK-free.
+# core/ landed in Issue #4 (render-core migration; optimization is one of
+# its acceptance items), so all cargo steps now run unconditionally. The
+# golden fixtures under verify/golden/ are regenerated from the old-kernel
+# reference harness (make + g++, -O2) and must be byte-identical to the
+# committed files. See docs/adr/0003-verification-plan.md for the
+# verification plan and the rationale for keeping this SDK-free.
 #
-# Heavy benches and the aexlo comparison run only via workflow_dispatch; those
-# jobs are added together with the verify/ implementations in Issue #4.
+# Heavy benches (feature `ref`) run only via workflow_dispatch; the aexlo
+# driver gets a Linux compile check here (aexlo-check) while the render
+# comparison itself stays in verify.yml (win/mac only).
 
 name: core
 
@@ -16,6 +17,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      bench:
+        description: "Also run the kernel bench (Rust core vs ref harness; needs make+g++)"
+        type: boolean
+        default: false
 
 jobs:
   core:
@@ -23,37 +29,79 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Detect core/ workspace
-        id: has-core
+      # The reference harness needs make + g++ (installed on ubuntu-latest).
+      - name: "Golden fixtures - regenerate and check reproducibility"
         run: |
-          if [ -f core/Cargo.toml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "core/ not present yet; skipping cargo steps (see docs/adr/0003-verification-plan.md)"
-          fi
+          make -C ref check-snapshot
+          make -C ref golden
+          git diff --exit-code -- verify/golden
 
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.has-core.outputs.present == 'true'
         with:
           components: rustfmt, clippy
 
       - name: Format
-        if: steps.has-core.outputs.present == 'true'
         working-directory: core
         run: cargo fmt --check
 
       - name: Clippy
-        if: steps.has-core.outputs.present == 'true'
         working-directory: core
         run: cargo clippy --workspace -- -D warnings
 
       - name: Test (debug)
-        if: steps.has-core.outputs.present == 'true'
         working-directory: core
         run: cargo test --workspace
 
       - name: Test (release)
-        if: steps.has-core.outputs.present == 'true'
         working-directory: core
         run: cargo test --workspace --release
+
+  # aexlo comparison driver (verify/aexlo): compile check only. Rendering
+  # needs win x64 / mac arm64 and a built plugin binary, so the actual
+  # old-vs-candidate comparison stays in verify.yml (workflow_dispatch,
+  # NOT_RUN until the SDK token is renewed). aexlo is pinned to =0.4.0 and
+  # cargo check works on Linux since 0.2.0, so the compile is verified here
+  # with the committed Cargo.lock (--locked).
+  aexlo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check aexlo compare driver (locked)
+        working-directory: verify/aexlo
+        run: cargo check --locked
+
+  # On-demand kernel bench (quiet-machine confirmation for ADR-0005):
+  # Rust core vs the old-kernel reference harness via FFI (make -C ref lib,
+  # -O2). Triggered with `gh workflow run core.yml --ref <branch> -f bench=true`.
+  # NOT part of the per-push gate (takes minutes; the dev-machine runs are in
+  # verify/bench/results-*.json).
+  bench:
+    if: github.event_name == 'workflow_dispatch' && inputs.bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run criterion bench (rust core vs ref harness)
+        working-directory: core
+        run: cargo bench --features ref --bench kernel
+      - name: Show summary
+        run: find core/target/criterion -name estimates.json | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: criterion-results
+          path: core/target/criterion/
+
+  # Optional, heavier: clippy over the bench targets too (needs make + g++
+  # because the `ref` feature builds the reference harness).
+  clippy-all-targets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy (all targets, ref feature)
+        working-directory: core
+        run: cargo clippy --workspace --all-targets --features ref -- -D warnings

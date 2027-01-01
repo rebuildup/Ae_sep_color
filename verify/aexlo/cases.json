@@ -1,0 +1,42 @@
+{
+  "comment": "Fixed inputs for the aexlo old-vs-candidate comparison. Mirrors a subset of verify/golden (params are case-level, converted by the plugin's own ParamsSetup at load time).",
+  "cases": [
+    {
+      "name": "line_diag",
+      "width": 64,
+      "height": 48,
+      "params": {
+        "anchor": [32, 24],
+        "mode": 1,
+        "angle_deg": 37.0,
+        "radius": 0.0,
+        "color": [255, 0, 0]
+      }
+    },
+    {
+      "name": "circle_normal",
+      "width": 64,
+      "height": 48,
+      "params": {
+        "anchor": [30, 25],
+        "mode": 2,
+        "angle_deg": 0.0,
+        "radius": 18.0,
+        "color": [255, 0, 0]
+      }
+    },
+    {
+      "name": "circle_r0",
+      "width": 64,
+      "height": 48,
+      "params": {
+        "anchor": [32, 24],
+        "mode": 2,
+        "angle_deg": 0.0,
+        "radius": 0.0,
+        "color": [255, 0, 0]
+      }
+    }
+  ],
+  "depths": [8, 16, 32]
+}

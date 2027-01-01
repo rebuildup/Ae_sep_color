@@ -1,0 +1,13 @@
+[package]
+name = "render-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "sep_color C ABI: host layer calls this instead of the legacy kernel"
+license = "proprietary"
+publish = false
+
+[dependencies]
+render-core = { path = "../render-core" }
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]

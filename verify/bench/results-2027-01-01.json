@@ -1,0 +1,300 @@
+{
+  "date": "2027-01-01",
+  "product": "sep_color",
+  "purpose": "Rust core vs old-kernel reference harness (FFI, -O2), kernel only",
+  "environment": {
+    "os": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\" (Linux x86_64)",
+    "kernel": "Linux version 7.3.11-hoody3 (hoody@hoody-build) (gcc (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #3 SMP PREEMPT_DYNAMIC Wed, 23 Dec 2026 15:28:54 +0000",
+    "cpu": "Intel(R) Xeon(R) E-2288G CPU @ 3.70GHz",
+    "cores": 2,
+    "mem_total_kb": 3145728,
+    "rustc": "1.101.0 (4fe83d837 2026-12-22)",
+    "ref_build": "make -C ref lib (g++ 14.2, -O2, extracted old kernel)"
+  },
+  "command": "cd core && cargo bench --features ref --bench kernel",
+  "warmup": "criterion default 3.0s per benchmark; sample sizes: 1080p=30, 4k=10",
+  "results": [
+    {
+      "id": "kernel_rust/line_heavy_d8/1080p",
+      "impl": "rust",
+      "load": "line_heavy",
+      "depth": 8,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 8.943858964285713,
+      "mean_ms": 8.903600348503561,
+      "std_dev_ms": 1.4726775384601398,
+      "p95_ms": 11.16302245,
+      "min_ms": 6.49602375,
+      "max_ms": 12.321853038461539,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_rust/line_heavy_d8/4k",
+      "impl": "rust",
+      "load": "line_heavy",
+      "depth": 8,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 34.17949478333333,
+      "mean_ms": 34.3227842270635,
+      "std_dev_ms": 3.7573232020647027,
+      "p95_ms": 39.350561242063485,
+      "min_ms": 27.701232533333336,
+      "max_ms": 40.07869677777778,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_rust/line_heavy_d32/1080p",
+      "impl": "rust",
+      "load": "line_heavy",
+      "depth": 32,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 17.4169575,
+      "mean_ms": 17.208673576326067,
+      "std_dev_ms": 3.365482437475684,
+      "p95_ms": 21.750004006293704,
+      "min_ms": 9.645206653846154,
+      "max_ms": 22.4674655,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_rust/line_heavy_d32/4k",
+      "impl": "rust",
+      "load": "line_heavy",
+      "depth": 32,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 81.62792098333334,
+      "mean_ms": 80.23041893242065,
+      "std_dev_ms": 8.614799144250552,
+      "p95_ms": 91.52127284999999,
+      "min_ms": 68.56481075,
+      "max_ms": 91.7988235,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_rust/circle_light_d8/1080p",
+      "impl": "rust",
+      "load": "circle_light",
+      "depth": 8,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 3.8007036555555556,
+      "mean_ms": 3.8511748359726576,
+      "std_dev_ms": 1.0600744755601614,
+      "p95_ms": 5.369907316666665,
+      "min_ms": 0.6136384444444445,
+      "max_ms": 6.759159888888889,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_rust/circle_light_d8/4k",
+      "impl": "rust",
+      "load": "circle_light",
+      "depth": 8,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 11.681285552083333,
+      "mean_ms": 11.806918172743057,
+      "std_dev_ms": 2.1650280163993663,
+      "p95_ms": 15.341442959374998,
+      "min_ms": 8.5953043125,
+      "max_ms": 16.05266675,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_ref/line_heavy_d8/1080p",
+      "impl": "ref",
+      "load": "line_heavy",
+      "depth": 8,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 10.340886357142859,
+      "mean_ms": 9.929743773814694,
+      "std_dev_ms": 2.385083958776325,
+      "p95_ms": 12.30445,
+      "min_ms": 4.971162134615385,
+      "max_ms": 16.37167875,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_ref/line_heavy_d8/4k",
+      "impl": "ref",
+      "load": "line_heavy",
+      "depth": 8,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 41.46155074404762,
+      "mean_ms": 41.417144207235445,
+      "std_dev_ms": 4.198750460620654,
+      "p95_ms": 47.19007329,
+      "min_ms": 34.898487333333335,
+      "max_ms": 48.391315133333336,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_ref/line_heavy_d32/1080p",
+      "impl": "ref",
+      "load": "line_heavy",
+      "depth": 32,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 22.022533214285716,
+      "mean_ms": 22.29867151428571,
+      "std_dev_ms": 3.3628048318795525,
+      "p95_ms": 28.106804557142855,
+      "min_ms": 16.388074857142858,
+      "max_ms": 30.995230857142857,
+      "sampling_mode": "Flat"
+    },
+    {
+      "id": "kernel_ref/line_heavy_d32/4k",
+      "impl": "ref",
+      "load": "line_heavy",
+      "depth": 32,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 93.4546171,
+      "mean_ms": 90.37653619892856,
+      "std_dev_ms": 11.119790817317774,
+      "p95_ms": 103.19365590833333,
+      "min_ms": 70.30900371428572,
+      "max_ms": 103.45531733333333,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_ref/circle_light_d8/1080p",
+      "impl": "ref",
+      "load": "circle_light",
+      "depth": 8,
+      "size": "1080p",
+      "samples": 30,
+      "median_ms": 3.260806,
+      "mean_ms": 3.4382644259748,
+      "std_dev_ms": 1.0113234060696095,
+      "p95_ms": 5.233203683333333,
+      "min_ms": 1.6068289166666667,
+      "max_ms": 5.354262416666667,
+      "sampling_mode": "Linear"
+    },
+    {
+      "id": "kernel_ref/circle_light_d8/4k",
+      "impl": "ref",
+      "load": "circle_light",
+      "depth": 8,
+      "size": "4k",
+      "samples": 10,
+      "median_ms": 10.590007125,
+      "mean_ms": 10.104131116146823,
+      "std_dev_ms": 1.049588650246848,
+      "p95_ms": 10.9698169825,
+      "min_ms": 7.62835693,
+      "max_ms": 10.996121800000001,
+      "sampling_mode": "Linear"
+    }
+  ],
+  "comparison": [
+    {
+      "key": "circle_light/d8/1080p",
+      "rust_median_ms": 3.8007036555555556,
+      "ref_median_ms": 3.260806,
+      "rust_p95_ms": 5.369907316666665,
+      "ref_p95_ms": 5.233203683333333,
+      "median_shortening_pct": -16.557184191747545
+    },
+    {
+      "key": "circle_light/d8/4k",
+      "rust_median_ms": 11.681285552083333,
+      "ref_median_ms": 10.590007125,
+      "rust_p95_ms": 15.341442959374998,
+      "ref_p95_ms": 10.9698169825,
+      "median_shortening_pct": -10.3047940780619
+    },
+    {
+      "key": "line_heavy/d32/1080p",
+      "rust_median_ms": 17.4169575,
+      "ref_median_ms": 22.022533214285716,
+      "rust_p95_ms": 21.750004006293704,
+      "ref_p95_ms": 28.106804557142855,
+      "median_shortening_pct": 20.913015180733808
+    },
+    {
+      "key": "line_heavy/d32/4k",
+      "rust_median_ms": 81.62792098333334,
+      "ref_median_ms": 93.4546171,
+      "rust_p95_ms": 91.52127284999999,
+      "ref_p95_ms": 103.19365590833333,
+      "median_shortening_pct": 12.655015325793523
+    },
+    {
+      "key": "line_heavy/d8/1080p",
+      "rust_median_ms": 8.943858964285713,
+      "ref_median_ms": 10.340886357142859,
+      "rust_p95_ms": 11.16302245,
+      "ref_p95_ms": 12.30445,
+      "median_shortening_pct": 13.50974514764069
+    },
+    {
+      "key": "line_heavy/d8/4k",
+      "rust_median_ms": 34.17949478333333,
+      "ref_median_ms": 41.46155074404762,
+      "rust_p95_ms": 39.350561242063485,
+      "ref_p95_ms": 47.19007329,
+      "median_shortening_pct": 17.56339507334932
+    }
+  ],
+  "measurement_note": "Development machine is multi-tenant (sibling product benches ran concurrently; load average 2.8-8.5). Three runs were taken. `results`/`comparison` use criterion estimates.json (median point estimate of per-iteration times) and are the primary record; `run_log` entries are criterion's stdout slope point estimates (time: [lo est hi]) kept for transparency. line_heavy_d8 = focused re-run 3 (rust+ref in the same run); the rest = run 2. A quiet-machine or CI confirmation run should finalize these numbers.",
+  "run_log": [
+    {
+      "run": 1,
+      "note": "full run, heavy concurrent load",
+      "medians_ms": {
+        "kernel_rust/line_heavy_d8/1080p": 14.289,
+        "kernel_rust/line_heavy_d32/1080p": 21.342,
+        "kernel_rust/circle_light_d8/1080p": 3.7307,
+        "kernel_rust/line_heavy_d8/4k": 52.963,
+        "kernel_rust/line_heavy_d32/4k": 27.177,
+        "kernel_rust/circle_light_d8/4k": 11.079,
+        "kernel_ref/line_heavy_d8/1080p": 14.315,
+        "kernel_ref/line_heavy_d32/1080p": 24.762,
+        "kernel_ref/circle_light_d8/1080p": 3.5701,
+        "kernel_ref/line_heavy_d8/4k": 55.929,
+        "kernel_ref/line_heavy_d32/4k": 74.582,
+        "kernel_ref/circle_light_d8/4k": 5.1899
+      },
+      "stat": "criterion slope point estimate (stdout), ms"
+    },
+    {
+      "run": 2,
+      "note": "full run, moderate concurrent load",
+      "medians_ms": {
+        "kernel_rust/line_heavy_d8/1080p": 6.297,
+        "kernel_rust/line_heavy_d32/1080p": 17.417,
+        "kernel_rust/circle_light_d8/1080p": 3.801,
+        "kernel_rust/line_heavy_d8/4k": 61.658,
+        "kernel_rust/line_heavy_d32/4k": 81.628,
+        "kernel_rust/circle_light_d8/4k": 11.681,
+        "kernel_ref/line_heavy_d8/1080p": 14.199,
+        "kernel_ref/line_heavy_d32/1080p": 22.023,
+        "kernel_ref/circle_light_d8/1080p": 3.261,
+        "kernel_ref/line_heavy_d8/4k": 54.561,
+        "kernel_ref/line_heavy_d32/4k": 93.455,
+        "kernel_ref/circle_light_d8/4k": 10.59
+      },
+      "stat": "criterion slope point estimate (stdout), ms"
+    },
+    {
+      "run": 3,
+      "note": "focused re-run (line_heavy_d8 only), lighter load",
+      "medians_ms": {
+        "kernel_rust/line_heavy_d8/1080p": 8.9307,
+        "kernel_rust/line_heavy_d8/4k": 33.614,
+        "kernel_ref/line_heavy_d8/1080p": 8.1789,
+        "kernel_ref/line_heavy_d8/4k": 44.368
+      },
+      "stat": "criterion slope point estimate (stdout), ms"
+    }
+  ]
+}
