@@ -1,8 +1,8 @@
 # ADR-0005: 最適化の対象負荷・目標・実測
 
-- Status: Accepted（Issue #4 時点の記録。Issue #6 で更新する）
+- Status: Accepted（Issue #4 の受入項目（最適化）としての記録。本repoに Issue #6 は存在しない）
 - Date: 2027-01-01（作業日）
-- Related: Issue #4（描画コア移行）, Issue #6（最適化）, ADR-0004,
+- Related: Issue #4（描画コア移行・最適化）, ADR-0004,
   docs/spec/render-core-contract.md, verify/bench/results-2027-01-01.json
 
 ## 1. 対象負荷（事前指定）
@@ -75,12 +75,12 @@ line mode: 全画素走査（1080p = 2,073,600 px / 4K = 8,294,400 px）
   それまでは「8bpp lineの10%超改善は未確定」と正直に記録する。
 - circle_light（軽負荷）: 全画面コピー支配のため本質的にメモリ帯域律速。
   run間で±2倍変動し、**カーネル差は判定不能**。軽負荷の最適化（コピー自体の
-  高速化）はメモリ律速のため打ち得る幅が小さい。Issue #6でSIMD化した場合に
+  高速化）はメモリ律速のため打ち得る幅が小さい。SIMD化を実施した場合に
   あらためて計測する。
 - 反復ばらつき: ref harnessは決定的（golden生成時に同一機で二重描画が
   byte一致 = ばらつき0を確認済み）。上記の「ばらつき」は測定環境の負荷変動。
 
-## 5. Issue #6（最適化）への引き継ぎ
+## 5. 最適化の継続課題（Issue #4 の受入項目として）
 
 - 8bpp line経路はbit互換のfloat演算（丸め+0.5fの切り捨て）が主体で、
   scalar実装のままではこれ以上の大幅短縮は見込みにくい。SIMD（coverageの
