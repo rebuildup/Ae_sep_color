@@ -57,3 +57,4 @@ Thumbs.db
 ref/build/
 core/target/
 .tmp/
+verify/aexlo/target/

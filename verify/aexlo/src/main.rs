@@ -19,15 +19,17 @@
 //!   * `render-diff`         — both rendered, outputs differ beyond the
 //!     pre-defined tolerance.
 //!
-//! NOTE: written against the aexlo 0.1 API (Host::get().load / set_input_layer /
-//! set_param / render_frame / read_output). Not compiled in this repository's
-//! CI yet: aexlo runs on win x64 / mac arm64 only. NOT_RUN on the dev machine
-//! (Linux); the first workflow_dispatch run finalizes any API drift.
+//! NOTE: written against the aexlo 0.4.0 API (Host::get().load /
+//! set_render_size / set_input_layer / set_param / set_time / render_frame /
+//! read_output), pinned `=0.4.0` per the supervisor ruling (2027-01-01).
+//! `cargo check --locked` covers the compile on Linux in core.yml; the
+//! actual render still needs win x64 / mac arm64 (NOT_RUN until the SDK
+//! token is renewed).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aexlo::{Depth16, Depth32, Depth8, Host, Layer, ParamValue, Time};
+use aexlo::{Depth16, Depth32, Depth8, Host, Layer, ParamValue, Pixel, Time};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -63,40 +65,84 @@ fn case_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("cases.json")
 }
 
-/// Deterministic input layer (same LCG as verify/golden).
-fn gen_input<T: PixelBytes>(seed: u32, width: u32, height: u32) -> Layer<T> {
+/// Deterministic input layer (LCG per pixel: alpha, red, green, blue).
+/// The exact values only need to be identical for the old and new render
+/// runs of the same comparison; they are not required to match golden.
+fn gen_input<D: LcgDepth>(seed: u32, width: u32, height: u32) -> Layer<D> {
     let mut s = seed;
-    let mut buf = vec![0u8; T::PIXEL_SIZE * width as usize * height as usize];
-    let mut i = 0usize;
-    while i + 4 <= buf.len() {
-        s = s.wrapping_mul(1664525).wrapping_add(1013904223);
-        buf[i] = (s & 0xFF) as u8;
-        buf[i + 1] = ((s >> 8) & 0xFF) as u8;
-        buf[i + 2] = ((s >> 16) & 0xFF) as u8;
-        buf[i + 3] = ((s >> 24) & 0xFF) as u8;
-        i += 4;
+    Layer::from_fn(width, height, |_, _| {
+        let a = D::channel(&mut s);
+        let r = D::channel(&mut s);
+        let g = D::channel(&mut s);
+        let b = D::channel(&mut s);
+        Pixel::from_argb([a, r, g, b])
+    })
+}
+
+trait LcgDepth: aexlo::PixelDepth {
+    /// Draw one LCG value mapped into the depth's valid channel range.
+    fn channel(s: &mut u32) -> Self::Depth;
+}
+
+impl LcgDepth for Depth8 {
+    fn channel(s: &mut u32) -> u8 {
+        *s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+        (*s & 0xFF) as u8
     }
-    Layer::from_bytes(width, height, &buf).expect("layer from bytes")
 }
 
-trait PixelBytes: aexlo::Depth {
-    const PIXEL_SIZE: usize;
-    const SEED_OFFSET: u32;
+impl LcgDepth for Depth16 {
+    fn channel(s: &mut u32) -> u16 {
+        *s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+        // AE 16bpc channels are 0..=32768 (15 bits plus one).
+        (*s & 0x7FFF) as u16
+    }
 }
 
-impl PixelBytes for Depth8 {
-    const PIXEL_SIZE: usize = 4;
-    const SEED_OFFSET: u32 = 1;
+impl LcgDepth for Depth32 {
+    fn channel(s: &mut u32) -> f32 {
+        *s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+        (*s & 0xFF) as f32 / 255.0
+    }
 }
 
-impl PixelBytes for Depth16 {
-    const PIXEL_SIZE: usize = 8;
-    const SEED_OFFSET: u32 = 2;
+/// Serialize a rendered output layer to the raw ARGB file format used by the
+/// compare step (channel bytes little-endian, row-major).
+fn layer_to_bytes<D: aexlo::PixelDepth>(layer: &Layer<D>) -> Vec<u8>
+where
+    D::Depth: ChannelBytes,
+{
+    let mut buf = Vec::with_capacity(layer.len() * 4 * 4);
+    for px in layer.pixels() {
+        let [a, r, g, b] = px.to_argb();
+        for c in [a, r, g, b] {
+            buf.extend(c.to_bytes());
+        }
+    }
+    buf
 }
 
-impl PixelBytes for Depth32 {
-    const PIXEL_SIZE: usize = 16;
-    const SEED_OFFSET: u32 = 3;
+/// Channel bytes for each depth (u8 / LE u16 / LE f32).
+trait ChannelBytes {
+    fn to_bytes(self) -> Vec<u8>;
+}
+
+impl ChannelBytes for u8 {
+    fn to_bytes(self) -> Vec<u8> {
+        vec![self]
+    }
+}
+
+impl ChannelBytes for u16 {
+    fn to_bytes(self) -> Vec<u8> {
+        self.to_le_bytes().to_vec()
+    }
+}
+
+impl ChannelBytes for f32 {
+    fn to_bytes(self) -> Vec<u8> {
+        self.to_le_bytes().to_vec()
+    }
 }
 
 fn render_all(plugin: &Path, label: &str, outdir: &Path) -> Result<(), String> {
@@ -104,7 +150,7 @@ fn render_all(plugin: &Path, label: &str, outdir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(outdir).map_err(|e| e.to_string())?;
     for case in &cases.cases {
         for &depth in &cases.depths {
-            let seed = 0xC0FFEE00u32.wrapping_add(case.name.len() as u32).wrapping_add(depth);
+            let seed = 0xC0FFEE00u32.wrapping_add(case.name.len() as u32).wrapping_add(u32::from(depth));
             let out_path = outdir.join(format!("{}.d{}.{}.raw", case.name, depth, label));
             let result = match depth {
                 8 => render_one::<Depth8>(plugin, case, seed, &out_path),
@@ -130,30 +176,46 @@ fn render_all(plugin: &Path, label: &str, outdir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn render_one<D: PixelBytes>(plugin: &Path, case: &Case, seed: u32, out_path: &Path) -> Result<(), String> {
+fn render_one<D: LcgDepth>(plugin: &Path, case: &Case, seed: u32, out_path: &Path) -> Result<(), String>
+where
+    D::Depth: ChannelBytes,
+{
     let mut fx = Host::get()
         .load(plugin)
         .map_err(|e| format!("unimplemented-suite|load: {e}"))?;
-    // Parameter disk IDs (docs/spec/render-core-contract.md):
-    // 1 anchor point, 2 mode popup, 3 angle, 4 radius, 5 color.
+    // Parameter disk IDs (docs/spec/render-core-contract.md); aexlo's
+    // set_param index space is the plugin's own parameter order, where the
+    // real parameters start at 1 — the same as the disk IDs here.
+    fx.set_render_size(case.width, case.height);
     fx.set_input_layer(gen_input::<D>(seed, case.width, case.height));
-    fx.set_param(1, ParamValue::Point(case.params.anchor[0], case.params.anchor[1]))
+    fx.set_param(
+        1,
+        ParamValue::Point {
+            x: case.params.anchor[0] as f32,
+            y: case.params.anchor[1] as f32,
+        },
+    )
+    .map_err(|e| format!("param: {e}"))?;
+    fx.set_param(2, ParamValue::Popup(case.params.mode))
         .map_err(|e| format!("param: {e}"))?;
-    fx.set_param(2, ParamValue::Int(case.params.mode))
-        .map_err(|e| format!("param: {e}"))?;
-    fx.set_param(3, ParamValue::Float(case.params.angle_deg))
+    fx.set_param(3, ParamValue::Angle(case.params.angle_deg as f32))
         .map_err(|e| format!("param: {e}"))?;
     fx.set_param(4, ParamValue::Float(case.params.radius))
         .map_err(|e| format!("param: {e}"))?;
     fx.set_param(
         5,
-        ParamValue::Color(case.params.color[0], case.params.color[1], case.params.color[2]),
+        ParamValue::Color {
+            red: case.params.color[0],
+            green: case.params.color[1],
+            blue: case.params.color[2],
+            alpha: 255,
+        },
     )
     .map_err(|e| format!("param: {e}"))?;
     fx.set_time(Time::frame(0, 30));
     fx.render_frame().map_err(|e| format!("render: {e}"))?;
     let output: Layer<D> = fx.read_output().map_err(|e| format!("read-output: {e}"))?;
-    std::fs::write(out_path, output.as_bytes()).map_err(|e| e.to_string())?;
+    std::fs::write(out_path, layer_to_bytes(&output)).map_err(|e| e.to_string())?;
     Ok(())
 }
 

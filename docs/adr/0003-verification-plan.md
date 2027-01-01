@@ -15,7 +15,7 @@ Issue #4 の実装PRで即座に埋められる状態にする。「対応外や
 | 層 | 入口 | 対象 | 実行環境 | 本Issue時点の状態 |
 | --- | --- | --- | --- | --- |
 | 局所試験 | `mise run test:core` / `.github/workflows/core.yml` | core/ Rust workspace（fmt/clippy/test, golden等価・契約・並行・失敗注入） | ubuntu-latest（SDK不要） | 雛形のみ。core/ は Issue #4 で追加されるため cargo 実行は skip 条件付き |
-| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | Issue #4 でdriver実装済み。ただし **aexlo 0.1.0 は上流がcompile不能**（依存 after-effects-sys 0.4.0 の型不一致）。pin版は監督の横断通知に従い Cargo.lock を更新して使う |
+| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | Issue #4 でdriver実装済み（**aexlo 0.4.0 API**、監督裁定 2027-01-01 で crates.io `=0.4.0` にpin、Cargo.lock commit・CI `--locked`）。Linuxではcompile可能（core.yml `aexlo-check` jobでpush/PRごとに`cargo check --locked` green）。描画実行はwin/macのみ = 本環境ではNOT_RUN |
 | 実AE検証 | `verify/ae-a8n/` | 実AEでプロジェクト開き・値読戻し・変更・描画・固有条件確認 | AE入りの macOS/Windows host | 入口雛形のみ。本環境にhostなし |
 | 性能 | `verify/bench/` | criterion（kernel）+ 実バイナリ旧vs新 | 局所=ubuntu CI / 全体=SDKtoken更新後 | 雛形のみ |
 

@@ -7,8 +7,9 @@
 # committed files. See docs/adr/0003-verification-plan.md for the
 # verification plan and the rationale for keeping this SDK-free.
 #
-# Heavy benches (feature `ref`) and the aexlo comparison run only via
-# workflow_dispatch: see verify.yml.
+# Heavy benches (feature `ref`) run only via workflow_dispatch; the aexlo
+# driver gets a Linux compile check here (aexlo-check) while the render
+# comparison itself stays in verify.yml (win/mac only).
 
 name: core
 
@@ -54,6 +55,21 @@ jobs:
       - name: Test (release)
         working-directory: core
         run: cargo test --workspace --release
+
+  # aexlo comparison driver (verify/aexlo): compile check only. Rendering
+  # needs win x64 / mac arm64 and a built plugin binary, so the actual
+  # old-vs-candidate comparison stays in verify.yml (workflow_dispatch,
+  # NOT_RUN until the SDK token is renewed). aexlo is pinned to =0.4.0 and
+  # cargo check works on Linux since 0.2.0, so the compile is verified here
+  # with the committed Cargo.lock (--locked).
+  aexlo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check aexlo compare driver (locked)
+        working-directory: verify/aexlo
+        run: cargo check --locked
 
   # On-demand kernel bench (quiet-machine confirmation for ADR-0005):
   # Rust core vs the old-kernel reference harness via FFI (make -C ref lib,

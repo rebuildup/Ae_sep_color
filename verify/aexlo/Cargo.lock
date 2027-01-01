@@ -20,9 +20,9 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "aexlo"
-version = "0.1.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c05a4e3e0fc8d79e2c81df2c0d8638e5e021f710bebf6b99e0a33f4eb337cf1"
+checksum = "eacf0960c06ad4f31f1ee8422e4de59d3f40e55521abad1a8e1981852fc3e2ff"
 dependencies = [
  "ab_glyph",
  "after-effects-sys",
@@ -37,6 +37,7 @@ dependencies = [
  "rayon",
  "thiserror",
  "tiny-skia",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -655,6 +656,12 @@ name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "zmij"
