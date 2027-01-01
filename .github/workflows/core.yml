@@ -16,6 +16,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      bench:
+        description: "Also run the kernel bench (Rust core vs ref harness; needs make+g++)"
+        type: boolean
+        default: false
 
 jobs:
   core:
@@ -49,6 +54,28 @@ jobs:
       - name: Test (release)
         working-directory: core
         run: cargo test --workspace --release
+
+  # On-demand kernel bench (quiet-machine confirmation for ADR-0005):
+  # Rust core vs the old-kernel reference harness via FFI (make -C ref lib,
+  # -O2). Triggered with `gh workflow run core.yml --ref <branch> -f bench=true`.
+  # NOT part of the per-push gate (takes minutes; the dev-machine runs are in
+  # verify/bench/results-*.json).
+  bench:
+    if: github.event_name == 'workflow_dispatch' && inputs.bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run criterion bench (rust core vs ref harness)
+        working-directory: core
+        run: cargo bench --features ref --bench kernel
+      - name: Show summary
+        run: find core/target/criterion -name estimates.json | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: criterion-results
+          path: core/target/criterion/
 
   # Optional, heavier: clippy over the bench targets too (needs make + g++
   # because the `ref` feature builds the reference harness).
