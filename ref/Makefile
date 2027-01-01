@@ -11,7 +11,11 @@
 
 CXX ?= g++
 OPT ?= -O2
-CXXFLAGS ?= $(OPT) -std=c++17 -Wall -Wextra -I. -Iae_stub -Ibuild
+# -ffp-contract=off pins the reference semantics: without it, toolchains that
+# default to FMA contraction (e.g. Ubuntu 24.04 GCC targets x86-64-v3 and
+# contracts `a*b+c` in C++) change the 32bpp blend rounding, so the golden
+# fixtures would not reproduce across machines. See ref/README.md.
+CXXFLAGS ?= $(OPT) -std=c++17 -Wall -Wextra -ffp-contract=off -I. -Iae_stub -Ibuild
 
 SRC := old/sep_color.cpp
 INC := build/old_kernel.inc

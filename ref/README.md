@@ -52,6 +52,21 @@ dumpは **AE world の物理メモリ順 = `PF_Pixel{alpha, red, green, blue}`**
 この解釈の逸脱は docs/spec/render-core-contract.md と ADR-0004 に記録し、
 監督確認事項としてある。
 
+## 参照契約の固定: `-ffp-contract=off`
+
+CI実証（run 53095476279）で発見: Ubuntu 24.04 の GCC は x86-64-v3（FMA命令あり）
+を既定ターゲットとし、C++の `-ffp-contract=fast` 既定により `a*b+c` 形
+（`src + (dst-src)*cov`、`fx*cs + fy*sn`）がFMAに縮約され、32bppの丸めと
+16bppのtrigケースの丸め結果が変わる（= 旧実装の**出力はコンパイタの縮約挙動に
+依存して平台上変動する**）。ref harness は `-ffp-contract=off` を明示し、
+縮約なしのIEEE演算を参照契約として固定する。
+
+- Rustコアも暗黙の縮約を行わないため、goldenは **同一の非縮約契約** で一致する。
+- 旧リリースバイナリアーキンテクチャ別の縮約挙動（例: arm64 macOS の clang は
+  縮約する可能性が高い）は、プラットフォーム横断のbit一致が**元々保証されて
+  いない**ことを意味する。aexlo比較は同一プラットフォーム上の旧/新バイナリ
+  同士で行い、d32は許容差1e-6、d16の縮約起因差（±1/32768）は比較時に分類する。
+
 ## ビルド・生成
 
 ```sh
