@@ -1,0 +1,21 @@
+[package]
+name = "aexlo-compare"
+version = "0.1.0"
+edition = "2021"
+description = "sep_color old-vs-candidate binary comparison driver (aexlo)"
+license = "proprietary"
+publish = false
+
+# aexlo emulates the After Effects plugin runtime. It supports win x64 /
+# mac arm64 only; this crate is built and run on the CI matrix
+# (.github/workflows/verify.yml, workflow_dispatch), never on Linux.
+# Pinned to the 0.1 line; the exact API surface is confirmed at the first
+# CI run (see README.md — NOT_RUN on the development machine).
+[dependencies]
+aexlo = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "aexlo-compare"
+path = "src/main.rs"

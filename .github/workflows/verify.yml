@@ -1,0 +1,68 @@
+# On-demand verification entry points (NOT part of the per-push gate).
+#
+# Both jobs require the AE SDK, which CI downloads with the secret
+# `AE_SDK_DOWNLOAD_TOKEN`. That token is currently expired (user action
+# required; see docs/adr/0003-verification-plan.md), so these jobs are
+# expected to fail at the SDK step until the token is restored. Until then
+# every run is recorded as NOT_RUN — never treated as success or as evidence.
+#
+# ae-a8n (real-After-Effects verification) needs an AE host, which CI does
+# not have: it stays a documented manual procedure under verify/ae-a8n/.
+
+name: verify
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # Kernel benchmark: Rust core vs the old-kernel reference harness via FFI
+  # (make -C ref lib, -O2). Results are aggregated into verify/bench/.
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run criterion bench (rust core vs ref harness)
+        working-directory: core
+        run: cargo bench --features ref --bench kernel
+      - name: Aggregate results
+        run: |
+          ls -R core/target/criterion | head -50
+          # Aggregation into verify/bench/results-*.json is done locally;
+          # CI artifacts keep the raw criterion output for review.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: criterion-results
+          path: core/target/criterion/
+
+  # Old vs candidate binary comparison on the aexlo runtime
+  # (win x64 / mac arm64 matrix). Requires the AE SDK for building both
+  # binaries -> blocked on AE_SDK_DOWNLOAD_TOKEN.
+  aexlo-compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the OLD binary is built from the baseline SHA
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch the AE SDK 25.6 (requires AE_SDK_DOWNLOAD_TOKEN)
+        run: echo "See docs/adr/0003-verification-plan.md; this step fails until the token is restored"
+
+      # NOTE: the steps below are the intended flow. They are exercised for
+      # the first time when the SDK token is restored; aexlo API drift is
+      # fixed then (verify/aexlo/README.md).
+      #
+      # - Build the CANDIDATE plugin from HEAD (cargo build --release in
+      #   core/, then the platform project build).
+      # - Check out the baseline SHA (recorded in the PR body) into old/ and
+      #   build the OLD plugin.
+      # - cargo run --release -p aexlo-compare -- render (old, then new) and
+      #   compare, with the timeout classification from verify/aexlo/README.md.

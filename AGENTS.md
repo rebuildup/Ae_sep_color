@@ -14,8 +14,13 @@
 ```sh
 mise install
 mise run skills-bootstrap   # skills-lock.json からSkill実ファイルを復元
-mise run test:core          # SDK不要のRustコア試験（core/はIssue #4で追加）
+mise run test:core          # SDK不要のRustコア試験（fmt/clippy/test debug+release）
+mise run golden:check       # golden期待値が旧カーネル再生成とbyte一致するか確認
+mise run bench:core         # kernel bench（Rust core vs 旧カーネルref harness, make+g++必要）
 ```
+
+描画コアの契約は `docs/spec/render-core-contract.md`、C ABI は
+`sep_color_core_abi.h`（ホスト層）/ `core/render-ffi`（実装）。
 
 ## 作業開始の流れ
 1. Issue番号と同じ名前のbranchを作る（例: `4`）
