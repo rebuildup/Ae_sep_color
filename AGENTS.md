@@ -3,7 +3,7 @@
 ## プロジェクト目的と境界
 - 対象: After Effects effect plugin **sep_color**（match name `361do_sep_color`）。Windows + macOS 両対応。
 - AE SDK は 25.6（`rebuildup/my-ae-sdk-storage` release `sdk` の `AfterEffectsSDK_25.6_61_{win,mac}.zip`）。SDK本体・資格情報はリポジトリにコミットしない。
-- 描画コアのRust移行は Issue #4、最適化は Issue #6 に分離済み。基盤整備だけでそれらを閉じない。
+- 描画コアのRust移行と最適化は **Issue #4** で扱う（本repoに Issue #6 は存在しない。最適化は Issue #4 の受入項目の一部）。基盤整備だけでそれらを閉じない。
 
 ## 正本
 - 正本は GitHub（Issues/PR）。released state = 既定ブランチ `main`。
