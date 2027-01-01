@@ -47,11 +47,13 @@ resource 'PiPL' (16000) {
 		},
 		/* [8] */
 		AE_Effect_Version {
-			/* PF_VERSION(1, 1, 0, PF_Stage_DEVELOP, 1).
+			/* PF_VERSION(1, 2, 0, PF_Stage_DEVELOP, 1).
+			   0x00090001 = (1 << 19) | (2 << 15) | (0 << 11)
+			              | (PF_Stage_DEVELOP << 9) | 1.
 			   The previous literal 0x00010100 encoded 0.1.0.1 instead of
 			   1.1.0.1, so the PiPL disagreed with the version the code
 			   reports from PF_Cmd_GLOBAL_SETUP. */
-			0x00088001
+			0x00090001
 		},
 		/* [9] */
 		AE_Effect_Info_Flags {

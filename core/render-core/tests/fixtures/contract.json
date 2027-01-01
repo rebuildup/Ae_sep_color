@@ -6,8 +6,8 @@
     "match_name": "361do_sep_color",
     "entry_point": "EffectMain",
     "ae_pipl_version": [2, 0],
-    "ae_effect_version_literal": "0x00088001",
-    "ae_effect_version_meaning": "PF_VERSION(1, 1, 0, PF_Stage_DEVELOP, 1)",
+    "ae_effect_version_literal": "0x00090001",
+    "ae_effect_version_meaning": "PF_VERSION(1, 2, 0, PF_Stage_DEVELOP, 1)",
     "out_flags_literal": "0x02000000",
     "out_flags_meaning": "PF_OutFlag_DEEP_COLOR_AWARE",
     "out_flags2_literal": "0x08000001",
@@ -24,7 +24,7 @@
   },
   "version": {
     "major": 1,
-    "minor": 1,
+    "minor": 2,
     "bug": 0,
     "stage": "PF_Stage_DEVELOP",
     "build": 1
