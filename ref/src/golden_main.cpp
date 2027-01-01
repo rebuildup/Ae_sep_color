@@ -252,6 +252,11 @@ static const CaseDef kCases[] = {
     {"downsample_half", 2, 0.0, 30, 25, 18.0, 255, 0, 0, 1, 2, 1, 2, 64, 48, 0, 0, PATTERN_LCG, DEPTH_ALL},
     {"blend_swap_probe", 1, 0.0, 32, 24, 0.0, 255, 0, 0, 1, 1, 1, 1, 64, 48, 0, 0, PATTERN_UNIFORM, DEPTH_ALL},
     {"float_extremes", 1, 37.0, 32, 24, 0.0, 255, 0, 0, 1, 1, 1, 1, 64, 48, 0, 0, PATTERN_EXTREMES, DEPTH_32_ONLY},
+    // Supplementary effect colors (green/blue): the RGB channels are
+    // symmetric in the kernel, these pin the channel mapping and exercise the
+    // 16bpp conversion for other channels.
+    {"circle_normal_green", 2, 0.0, 30, 25, 18.0, 0, 255, 0, 1, 1, 1, 1, 64, 48, 0, 0, PATTERN_LCG, DEPTH_ALL},
+    {"line_diag_blue", 1, 37.0, 32, 24, 0.0, 0, 0, 255, 1, 1, 1, 1, 64, 48, 0, 0, PATTERN_LCG, DEPTH_ALL},
 };
 
 static const int kNumCases = static_cast<int>(sizeof(kCases) / sizeof(kCases[0]));

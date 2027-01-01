@@ -45,8 +45,18 @@ cargoの`--target`指定はPreBuildEventを環境に応じて編集すること�
 
 `project.yml` に以下を追加済み:
 
-1. `targets.sep_color.preBuildScripts`: `cd "${SRCROOT}/core" && cargo build --release`
-   （出力: `$(SRCROOT)/core/target/release/librender_ffi.a`）
+1. `targets.sep_color.preBuildScripts`: **ユニバーサルビルド**。旧プロジェクトのRelease構成は
+   `ARCHS: "arm64 x86_64"`（universal）のため、Rustコアもそれを鏡像する:
+   ```sh
+   rustup target add aarch64-apple-darwin x86_64-apple-darwin
+   cargo build --release --target aarch64-apple-darwin
+   cargo build --release --target x86_64-apple-darwin
+   lipo -create -output target/release/librender_ffi.a \
+     target/aarch64-apple-darwin/release/librender_ffi.a \
+     target/x86_64-apple-darwin/release/librender_ffi.a
+   ```
+   （出力: `$(SRCROOT)/core/target/release/librender_ffi.a`。単一archのままリンクすると
+   もう一方のスライスでシンボル未解決になるためlipoは必須）
 2. `settings.base.LIBRARY_SEARCH_PATHS`: `$(SRCROOT)/core/target/release`
 3. `settings.base.OTHER_LDFLAGS`: `-lrender_ffi`
 4. sources に `sep_color_core_abi.h`（buildPhase: none）
@@ -57,6 +67,8 @@ mise install && mise run generate   # xcodegen 2.46.0 で project.yml から生�
 mise run build-release              # scripts/ae-macos.sh build Release
 ```
 注意: `scripts/ae-macos.sh` は SDK 25.6 のパス解決を行う（docs/macos-sdk.md）。
+Debug構成は `ONLY_ACTIVE_ARCH: YES` だが、preBuildScriptは両archをビルドして
+lipoする（スクリプトを構成で分岐させない簡素化。universalでもDebugは問題ない）。
 
 ## 3. トラブルシューティング
 

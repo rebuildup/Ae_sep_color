@@ -98,15 +98,24 @@ targets:
           GCC_OPTIMIZATION_LEVEL: s
 
     # Rust render core (Issue #4): build the staticlib before compiling the
-    # C++ host so the linker finds librender_ffi.a.
+    # C++ host so the linker finds librender_ffi.a. The legacy project is a
+    # universal binary (Release: "arm64 x86_64"), so the Rust core mirrors
+    # that: build both apple targets and merge them with lipo.
     preBuildScripts:
-      - name: Build Rust render core (render_ffi staticlib)
+      - name: Build Rust render core (universal render_ffi staticlib)
         outputFiles:
           - "$(SRCROOT)/core/target/release/librender_ffi.a"
         script: |
           set -euo pipefail
           cd "${SRCROOT}/core"
-          cargo build --release
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create \
+            -output target/release/librender_ffi.a \
+            target/aarch64-apple-darwin/release/librender_ffi.a \
+            target/x86_64-apple-darwin/release/librender_ffi.a
 
 schemes:
   sep_color:

@@ -40,6 +40,10 @@ circle_r0、各深度 8/16/32、入力は golden と同じLCG系列）。
 
 ## 既知の未検証事項（正直な記録）
 
+- **aexlo 0.1.0 は上流がcompile不能**（依存 `after-effects-sys` 0.4.0 の型不一致）。
+  別agentがcompile可能なpin版を調査中で、**pin版は監督の横断通知に従う**。
+  Cargo.lock をcommitする運用とし、通知後にlockごと更新する。
+
 - ドライバは aexlo 0.1 の公開API（`Host::get().load` / `set_input_layer` /
   `set_param` / `render_frame` / `read_output`）を前提に書いたが、
   **本環境ではcompile・実行ともに未検証**（aexloはwin/mac専用）。

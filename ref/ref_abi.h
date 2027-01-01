@@ -1,7 +1,8 @@
 // C ABI shared between the sep_color Rust render core (core/render-ffi) and
 // the reference harness (ref/). This header must stay layout-identical to the
 // #[repr(C)] definitions in core/render-ffi/src/lib.rs; both sides pin the
-// layout with static asserts / unit tests (see core/render-core/tests/abi.rs).
+// layout with static asserts and the Rust-side layout pin test
+// (core/render-core/tests/failure.rs :: layout_pins_match_ref_abi).
 #ifndef SEP_COLOR_REF_ABI_H
 #define SEP_COLOR_REF_ABI_H
 
@@ -58,7 +59,7 @@ AcStatus ref_render_frame(const AcParams *params, const AcBuffer *input, AcBuffe
 #ifdef __cplusplus
 } /* extern "C" */
 
-/* Layout pins shared with the Rust side (core/render-core/tests/abi.rs). */
+/* Layout pins shared with the Rust side (core/render-core/tests/failure.rs :: layout_pins_match_ref_abi). */
 #include <stddef.h>
 static_assert(sizeof(AcParams) == 32, "AcParams layout drift");
 static_assert(offsetof(AcParams, anchor_x) == 0, "AcParams layout drift");

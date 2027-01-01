@@ -141,11 +141,22 @@ fn validate_buffer(buf: &AcBuffer, who: &str) -> Result<BufferSliceInfo, AcStatu
 }
 
 fn check_no_alias(inb: &BufferSliceInfo, outb: &BufferSliceInfo) -> Result<(), AcStatus> {
+    // Checked end-pointer arithmetic: pointer + row_bytes * height must not
+    // wrap (validate_buffer already size-checked the product; the pointer
+    // add is checked here so a hostile pointer near usize::MAX cannot alias).
+    let in_len = inb
+        .row_bytes
+        .checked_mul(inb.height as usize)
+        .and_then(|len| (inb.ptr as usize).checked_add(len))
+        .ok_or(AcStatus::Overflow)?;
+    let out_len = outb
+        .row_bytes
+        .checked_mul(outb.height as usize)
+        .and_then(|len| (outb.ptr as usize).checked_add(len))
+        .ok_or(AcStatus::Overflow)?;
     let in_start = inb.ptr as usize;
-    let in_end = in_start + inb.row_bytes * inb.height as usize;
     let out_start = outb.ptr as usize;
-    let out_end = out_start + outb.row_bytes * outb.height as usize;
-    if in_start < out_end && out_start < in_end {
+    if in_start < out_len && out_start < in_len {
         return Err(AcStatus::Aliased);
     }
     Ok(())

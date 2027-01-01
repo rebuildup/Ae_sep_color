@@ -99,6 +99,20 @@ Rustコアは円モードで行単位のx範囲（`Ctx::circle_row_span`）を�
 なることが証明済みの保守的な範囲（余白2.0 fx単位）であり、出力は旧実装と同一。
 演算量の計測（`cargo run --example opcounts`）は ADR-0005 に記録。
 
+**余白2.0（fx単位）の導出**: `Ctx::circle_row_span` は f64 で `dy2 = r_plus2 − fy²`
+（`fy` は旧実装と同一のf32値。f32×f32 の積はf64で厳密）を計算し、除外画素は
+`|fx| ≥ sqrt(dy2) + 2.0` を満たすよう範囲を切る。2.0 は (a) `fx = round_f32((x−ax)·dsx)`
+の丸め誤差（相対 2⁻²⁴）、(b) sqrtの丸め、(c) 範囲端のfloor/ceil の1px未満の切り詰め、
+を合わせて吸収する余白であり、契約範囲（半径 ≤ 3000、AE downsample）では
+合計誤差が 1 未満（≪ 2.0）。よって除外画素の真の `fx² + fy² ≥ r_plus2 + 2·sqrt(dy2) + 1`
+であり、旧実装の `dist2 = round_f32(round_f32(fx²) + fy²)` は最近接丸め（各段階で真値に
+最も近いf32へ丸める。`r_plus2` 自体はf32表現可能値）のため結果も `≥ r_plus2` が保証される。
+`dist2 ≥ r_plus2` は幾何判定 `Outside`（coverage 0 = 入力コピー）と一致するため、
+除外は出力にbit等価。この不変条件は
+`core/render-core/tests/props.rs::circle_row_span_exclusions_are_all_outside`
+がパラメータ掃引（半径0/極小/3000超、コーナー/画面外anchor、downsample 1/0.5/2/0.125、
+歪んだフレーム）で恒久検証する。
+
 ### 4.6 既知のUB代替（記録済み逸脱）
 
 旧C++の `static_cast<int>` は範囲外で未定義動作。Rustは飽和変換+クランプを行う。

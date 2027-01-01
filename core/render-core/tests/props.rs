@@ -272,6 +272,57 @@ fn offscreen_circle_is_pure_copy() {
     assert_eq!(output, input, "off-screen circle must be a pure copy");
 }
 
+/// Every pixel excluded by the circle row span must classify as
+/// `Cover::Outside` (32bpp: clamped coverage 0) under the legacy f32 math.
+/// This is the correctness invariant behind the row-unit processing
+/// (docs/spec/render-core-contract.md §4.5): skipping excluded pixels keeps
+/// the bulk-copy value, which is what the legacy kernel would write.
+#[test]
+fn circle_row_span_exclusions_are_all_outside() {
+    use render_core::geom::{Cover, Ctx};
+
+    for &(w, h) in &[(64u32, 48u32), (13u32, 7u32), (100u32, 3u32)] {
+        for &radius in &[0.0f32, 0.05, 7.5, 18.0, 60.0, 3000.0, 12345.0] {
+            for &(ax, ay) in &[
+                (0i32, 0i32),
+                (w as i32 / 2, h as i32 / 2),
+                (-40, -30),
+                (200, 25),
+                (w as i32 - 1, 0),
+            ] {
+                for &dsx in &[1.0f32, 0.5, 2.0, 0.125] {
+                    let ctx = Ctx::new(ax, ay, 2, 0.0, radius, dsx, 1.0);
+                    let (x0, x1, y0, y1) = ctx.circle_bbox(w, h);
+                    for y in y0.max(0)..y1.max(0) {
+                        let fy = ctx.fy(y);
+                        let (xs, xe) = ctx.circle_row_span(fy, x0, x1);
+                        // Whatever the span excludes within the bbox row must
+                        // be Outside; (0, 0) means the whole row is skipped.
+                        let excluded: Box<dyn Iterator<Item = i64>> = if xs >= xe {
+                            Box::new(x0.max(0)..x1.max(0))
+                        } else {
+                            Box::new((x0.max(0)..xs).chain(xe..x1.max(0)))
+                        };
+                        for x in excluded {
+                            let fx = ctx.fx(x);
+                            assert_eq!(
+                                ctx.circle_coverage(fx, fy),
+                                Cover::Outside,
+                                "excluded pixel ({x},{y}) not Outside: r={radius} dsx={dsx} anchor=({ax},{ay}) frame={w}x{h}"
+                            );
+                            assert_eq!(
+                                ctx.circle_coverage_clamped(fx, fy),
+                                0.0,
+                                "excluded pixel ({x},{y}) has nonzero clamped coverage: r={radius} dsx={dsx}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Downsample != 1 scales the circle in fx/fy space (legacy semantics).
 #[test]
 fn downsample_scales_geometry() {

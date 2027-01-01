@@ -69,7 +69,7 @@ AcStatus sep_color_render_frame(const AcParams *params,
 #ifdef __cplusplus
 } /* extern "C" */
 
-/* Layout pins (mirrored on the Rust side). */
+/* Layout pins (mirrored on the Rust side: core/render-core/tests/failure.rs :: layout_pins_match_ref_abi). */
 static_assert(sizeof(AcParams) == 32, "AcParams layout drift");
 static_assert(offsetof(AcParams, anchor_x) == 0, "AcParams layout drift");
 static_assert(offsetof(AcParams, anchor_y) == 4, "AcParams layout drift");
