@@ -52,3 +52,6 @@ Thumbs.db
 /sep_color.xcodeproj/
 /build/
 /.env.local
+
+# ref harness build artifacts
+ref/build/
