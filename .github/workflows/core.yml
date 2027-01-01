@@ -1,18 +1,32 @@
 # SDK-free Rust core checks + golden fixture reproducibility.
 #
-# core/ landed in Issue #4 (render-core migration), so all cargo steps now
-# run unconditionally. The golden fixtures under verify/golden/ are
+<<<<<<< HEAD
+# core/ landed in Issue #4 (render-core migration; optimization is one of
+# its acceptance items), so all cargo steps now run unconditionally. The golden fixtures under verify/golden/ are
 # regenerated from the old-kernel reference harness (make + g++, -O2) and
 # must be byte-identical to the committed files.
 #
 # Heavy benches (feature `ref`) and the aexlo comparison run only via
 # workflow_dispatch: see verify.yml.
+=======
+# The core/ Rust workspace lands in the render-core issue (Issue #4,
+# optimization included as an acceptance item). Until core/Cargo.toml
+# exists this workflow exits green
+# after the detection step instead of failing on a missing Cargo.toml.
+# See docs/adr/0003-verification-plan.md for the verification plan and the
+# rationale for keeping this SDK-free.
+#
+# Heavy benches and the aexlo comparison run only via workflow_dispatch; those
+# jobs are added together with the verify/ implementations in Issue #4.
+>>>>>>> origin/1
 
 name: core
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  workflow_dispatch:
 
 jobs:
   core:

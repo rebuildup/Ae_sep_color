@@ -2,12 +2,12 @@
 
 - Status: Accepted
 - Date: 2027-01-01（作業日）
-- Related: ADR-0001, Issue #1（基盤）, Issue #4（描画コア）, Issue #6（最適化）
+- Related: ADR-0001, Issue #1（基盤）, Issue #4（描画コア・最適化）
 
 ## 目的
 
 基盤段階で、検証の**入口・対象・失敗分類・NOT_RUN基準**を先に確定し、
-Issue #4/#6 の実装PRで即座に埋められる状態にする。「対応外や未実施を成功扱いしない」
+Issue #4 の実装PRで即座に埋められる状態にする。「対応外や未実施を成功扱いしない」
 ため、実行できない検証は必ず NOT_RUN として分離記録する。
 
 ## 検証レイヤと入口
@@ -15,7 +15,7 @@ Issue #4/#6 の実装PRで即座に埋められる状態にする。「対応外
 | 層 | 入口 | 対象 | 実行環境 | 本Issue時点の状態 |
 | --- | --- | --- | --- | --- |
 | 局所試験 | `mise run test:core` / `.github/workflows/core.yml` | core/ Rust workspace（fmt/clippy/test, golden等価・契約・並行・失敗注入） | ubuntu-latest（SDK不要） | 雛形のみ。core/ は Issue #4 で追加されるため cargo 実行は skip 条件付き |
-| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | 入口雛形のみ。実装は Issue #4/#6 |
+| ホスト外比較 | `verify/aexlo/` | 旧SHA版と候補版の .aex/.plugin を別プロセスでロードし同一入力描画・差分比較 | win x64 / mac arm64（CI workflow_dispatch。Linuxでは稼働不可） | 入口雛形のみ。実装は Issue #4 |
 | 実AE検証 | `verify/ae-a8n/` | 実AEでプロジェクト開き・値読戻し・変更・描画・固有条件確認 | AE入りの macOS/Windows host | 入口雛形のみ。本環境にhostなし |
 | 性能 | `verify/bench/` | criterion（kernel）+ 実バイナリ旧vs新 | 局所=ubuntu CI / 全体=SDKtoken更新後 | 雛形のみ |
 
@@ -51,6 +51,15 @@ Issue #4/#6 の実装PRで即座に埋められる状態にする。「対応外
 ## 後続Issueへの引き継ぎ
 
 - verify/golden/, verify/aexlo/, verify/ae-a8n/, verify/bench/ の中身は
-  Issue #4（描画コア）・Issue #6（最適化）で実装する。基盤整備だけで閉じない。
+  Issue #4（描画コア・最適化）で実装する。基盤整備だけで閉じない。
 - core.yml の cargo 実行は core/ 検出時のみ有効（guard step）。Issue #4 で core/ が
   追加された時点で全ステップが実行される。
+## runner 移行記録（macos-14 → macos-26）
+
+- GitHub Actions の `macos-14` runner label は **2026-11-02 に retire 済み**。
+  `build.yml` は `macos-26`（arm64）+ Xcode **26.6** pin に移行済み
+  （移行commit: `fb2c2a05c2f74070717b181436a151eb685abe99`）。
+- 情報源（2027-01-01 確認）:
+  - https://github.com/actions/runner-images/issues/13518
+  - https://github.com/actions/runner-images/issues/15456
+- 本ADR・AGENTS.md・verify/README.md の runner 表記も `macos-26` に統一した。
