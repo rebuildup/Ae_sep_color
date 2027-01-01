@@ -48,3 +48,7 @@ Thumbs.db
 /.claude/skills/system-quality
 /.claude/skills/writing-discipline
 # skills:end
+# XcodeGen generated files and local SDK path
+/sep_color.xcodeproj/
+/build/
+/.env.local
