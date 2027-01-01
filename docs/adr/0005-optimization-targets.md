@@ -1,6 +1,6 @@
 # ADR-0005: 最適化の対象負荷・目標・実測
 
-- Status: Accepted（Issue #4 の受入項目（最適化）としての記録。本repoに Issue #6 は存在しない）
+- Status: Accepted（Issue #4 の受入項目（最適化）としての記録。§6 は性能是正 Issue #6 の追記）
 - Date: 2027-01-01（作業日）
 - Related: Issue #4（描画コア移行・最適化）, ADR-0004,
   docs/spec/render-core-contract.md, verify/bench/results-2027-01-01.json,
@@ -117,3 +117,53 @@ line mode: 全画素走査（1080p = 2,073,600 px / 4K = 8,294,400 px）
 - 巨大パラメータ（半径3000等）のbbox計算はフレーム単位1回のため無視できる。
 - **circle_light 4K d8 の -8.9%（§3.5）は性能是正Issueで追跡**（監督裁定
   2027-01-01。本PRのスコープ外とし、是正は追跡Issueで実施する）。
+
+## 6. 性能是正 Issue #6: circle_light 4K d8 の -8.9% の分析（2027-01-01 追記）
+
+Issue #6（性能是正）として §3.5 の circle_light 4K d8 -8.9% を分析した。
+
+### 6.1 支配要因の分析（コードリーディング＋開発機実験）
+
+- circle_light のフレーム時間は圏外コピーが支配する: 4K d8 では全
+  8,294,400画素のコピーに対し、円のbbox処理は12,191画素（0.15%）。
+- Rust実装（`kernel/mod.rs`）とref実装（`ref/ae_stub/ae_stub.h` の
+  PF_COPY置換 `ref_pf_copy_world`）のコピーは**同一構造**: 行単位・
+  画素領域のみの `memcpy`（4K d8: 2160回×15,360B）。パディング非書込の
+  セマンティクスも同一。
+- Rustは行span反復（12,191画素）でrefのbbox反復（15,129画素）より
+  処理量が少ない。すなわちcircleモードのカーネル仕事量は Rust ≦ ref。
+- 開発機（E-2288G, load avg 0.6台）での検証:
+  - マイクロベンチ: 行単位コピー2160回と単一memcpy(33MB)は同等
+    （min 2.03 vs 2.18 ms）。コピー戦略の差ではない。
+  - **paired計測**（rust/refをサンプル毎に交互測定）:
+    4K d8 = 2.603 vs 2.594 ms（差 +0.009 ms = 0.35%、ばらつき以内）、
+    1080p = 0.607 vs 0.608 ms。**カーネル性能は同等**。
+  - 同じ開発機で通常のcriterion bench（unpaired）を流すと劣化が再現
+    （rust 10.06 vs ref 8.69 ms, -13.6%）。
+
+### 6.2 判定: 計測アーティファクト
+
+`benches/kernel.rs` は kernel_rust グループ全ケースを測ってから
+kernel_ref グループを測る。circle_light 4K は各グループの最後尾で、
+両グループの測定は数分離れている。メモリ帯域律速ケース（66MB/frame）
+は負荷変動で絶対時間が2倍以上動く（§3 既記録）ため、**グループ間の
+機械ドリフトが実装差と区別できない**。paired計測で差が消えることから、
+§3.5 の -8.9% はカーネル差ではなくグループ分離測定のドリフトである。
+
+### 6.3 計測器の是正（Issue #6 の実施内容）
+
+- `core/render-core/benches/paired.rs` を追加: ADR-0005 の全6ケースを
+  rust/ref交互に測定し、**ペア毎の rust/ref 比率の中央値**を報告する
+  （乗法的ドリフトは分子分母に同乗するため消去される）。
+  `PAIRED_RESULTS` JSON行を `verify/bench/results-ci-<run>-paired.json`
+  として保存する。criterion bench（`kernel.rs`）は継続互換用として維持。
+- `core.yml` の bench job に paired bench を追加（artifact: paired-bench.txt）。
+- カーネル本体（`render-core`/`render-ffi`）は**変更なし**: circleモードの
+  仕事量がref以下である以上、カーネル側に是正対象がないため（§6.1）。
+  golden 49エントリ byte一致は変更なしで維持される。
+
+### 6.4 CI静穏環境での最終判定
+
+- 実行: `gh workflow run core.yml --ref 6 -f bench=true` → run <TBD>
+- 結果: <TBD（run後に記入。paired ratio中央値とcriterion継続測定の両方を記録）>
+- 判定: <TBD>

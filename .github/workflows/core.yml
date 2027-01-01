@@ -92,6 +92,21 @@ jobs:
         with:
           name: criterion-results
           path: core/target/criterion/
+      # Issue #6: drift-robust paired (interleaved) A/B measurement. The
+      # criterion layout measures the two implementations minutes apart, so
+      # machine drift between the groups can masquerade as a difference on
+      # memory-bound loads (circle_light 4K d8, ADR-0005 §3.5). The paired
+      # bench interleaves the implementations sample-by-sample; its
+      # PAIRED_RESULTS line goes to verify/bench/results-ci-<run>-paired.json.
+      - name: Run paired A/B bench (rust vs ref, interleaved)
+        working-directory: core
+        run: cargo bench --features ref --bench paired | tee ../paired-bench.txt
+      - name: Show paired summary
+        run: grep -E "^line_|^circle_|PAIRED_RESULTS" paired-bench.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-bench-results
+          path: paired-bench.txt
 
   # Optional, heavier: clippy over the bench targets too (needs make + g++
   # because the `ref` feature builds the reference harness).
