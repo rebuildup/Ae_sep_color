@@ -162,8 +162,39 @@ kernel_ref グループを測る。circle_light 4K は各グループの最後�
   仕事量がref以下である以上、カーネル側に是正対象がないため（§6.1）。
   golden 49エントリ byte一致は変更なしで維持される。
 
-### 6.4 CI静穏環境での最終判定
+### 6.4 CI静穏環境での最終判定（2027-01-01、run 53130504156）
 
-- 実行: `gh workflow run core.yml --ref 6 -f bench=true` → run <TBD>
-- 結果: <TBD（run後に記入。paired ratio中央値とcriterion継続測定の両方を記録）>
-- 判定: <TBD>
+- 実行: `gh workflow run core.yml --ref 6 -f bench=true`
+  → [run 53130504156](https://github.com/rebuildup/Ae_sep_color/actions/runs/53130504156)
+  （全job成功。生データ: `verify/bench/results-ci-53130504156-paired.json`）
+
+**paired（交互測定、ペア毎比率の中央値。rust < 1.0 = rustが速い）:**
+
+| ケース | rust中央値 | ref中央値 | paired ratio | 短縮 |
+| --- | ---: | ---: | ---: | ---: |
+| line_heavy d8 1080p | 3.768 ms | 4.250 ms | 0.8876 | **+11.2%** |
+| line_heavy d8 4k | 15.001 ms | 16.930 ms | 0.8863 | **+11.4%** |
+| line_heavy d32 1080p | 4.244 ms | 5.428 ms | 0.7833 | **+21.7%** |
+| line_heavy d32 4k | 16.829 ms | 21.523 ms | 0.7826 | **+21.7%** |
+| circle_light d8 1080p | 0.361 ms | 0.372 ms | 0.9676 | +3.2% |
+| **circle_light d8 4k** | **3.286 ms** | **3.310 ms** | **0.9928** | **+0.7%** |
+
+**criterion継続測定（同run、旧計測器での比較）:**
+
+- circle_light d8 4k: rust 3.108 vs ref 3.070 ms（**-1.2%**）。
+  同一カーネル・同一計測器でも run 53098169233 では -8.9% だった。
+  つまり「静穏CI」のrunner間でもメモリ律速ケースの絶対値はrun毎に
+  大きくドリフトし（rust中央値 4.415→3.108 ms = 30%変動）、旧計測器の
+  グループ分離比較はこのドリフトを実装差として拾っていた。
+- line_heavy系: +10.4〜+20.3% 短縮（§3.5 と同一傾向、改善維持）。
+
+**判定（Issue #6 受入条件に対して）:**
+
+1. circle_light 4K d8 の劣化解消: paired ratio 0.9928（rustが0.7%速い）
+   で旧実装の反復ばらつき以内 = **劣化は計測アーティファクトと確定し解消**。
+2. 主要負荷（line_heavy）の改善証明は維持（paired +11.2〜+21.7%、
+   criterion +10.4〜+20.3%）。目標の中央値10%超も維持。
+3. golden 49エントリ byte一致はカーネル変更なしで維持。
+
+性能是正の結論: カーネル側の是正対象は存在せず（§6.1）、計測器の是正
+（paired A/B bench の導入）をもって本件は完了とする。
