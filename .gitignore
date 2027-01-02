@@ -55,6 +55,15 @@ Thumbs.db
 
 # ref harness build artifacts
 ref/build/
-core/target/
+target/
 .tmp/
 verify/aexlo/target/
+
+# secrets: plaintext env materialization stays outside Git
+.env
+.env.*
+!.env.example
+
+# Generated Xcode project (legacy committed project removed; XcodeGen output
+# is an artifact of plugins/sep_color/project.yml)
+/Mac/sep_color.xcodeproj/

@@ -9,13 +9,13 @@
 #define PF_WorldFlag_FLOAT 0x00000002  // 32-bit float world flag
 #endif
 
-// Rust render core C ABI (see sep_color_core_abi.h / docs/spec/render-core-contract.md).
+// Rust render core C ABI (see sep_color_core_abi.h / docs/render-core-contract.md).
 #include "sep_color_core_abi.h"
 
 // ---------------------------------------------------------------------------
 // Host layer (Issue #4: render-core migration)
 // ---------------------------------------------------------------------------
-// The render kernel lives in core/render-ffi (Rust). This host layer keeps
+// The render kernel lives in crates/render-ffi (Rust). This host layer keeps
 // only what the SDK owns: depth detection from the output world, parameter
 // unit conversion, and wrapping the AE worlds as AcBuffer descriptors
 // (sep_color_core_abi.h). The kernel handles the circle-mode bulk copy and
@@ -24,7 +24,7 @@
 // NOTE: this file is reviewed but NOT compile-verified in this environment
 // (Linux, no AE SDK). Rust-side verification runs in .github/workflows/
 // core.yml; the C++ compile check runs in CI once the SDK token is restored
-// (see docs/adr/0003-verification-plan.md).
+// (see docs/adr/ADR-0003-verification-plan.md).
 
 
 static PF_Err
@@ -216,7 +216,7 @@ static PF_Err Render(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *para
 	}
 	const A_u_char depth = is_32bit_float ? 32 : (PF_WORLD_IS_DEEP(output) ? 16 : 8);
 
-	// Kernel-unit parameter conversion (docs/spec/render-core-contract.md):
+	// Kernel-unit parameter conversion (docs/render-core-contract.md):
 	// fixed-point >> 16, angle to radians, downsample den/num.
 	const float kPi = 3.14159265358979323846f;
 	const float kDegToRad = kPi / 180.0f;
@@ -271,7 +271,7 @@ static PF_Err Render(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *para
 	case AcStatus_Panic:
 	case AcStatus_Internal:
 	default:
-		return PF_Err_INTERNAL;
+		return PF_Err_INTERNAL_STRUCT_DAMAGED;
 	}
 }
 

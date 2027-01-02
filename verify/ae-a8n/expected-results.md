@@ -21,7 +21,7 @@
 ## 失敗分類
 
 `登録失敗` / `パラメータ構築失敗` / `描画失敗` / `値読戻し不一致` を区別して記録する
-（docs/adr/0003-verification-plan.md）。
+（docs/adr/ADR-0003-verification-plan.md）。
 
 ## 判定結果の記録先
 

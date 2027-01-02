@@ -7,7 +7,7 @@
 
 ## 正本
 - 正本は GitHub（Issues/PR）。released state = 既定ブランチ `main`。
-- active release branch: `release-1-2-0`（次minor。命名根拠は docs/adr/0001）。
+- active release branch: `release-1-2-0`（次minor。命名根拠は docs/adr/ADR-0001）。
 - ticket branch は Issue番号のみ（`1`, `4`, `6`）。ticket PR の向き先は releaseブランチ。
 
 ## bootstrap
@@ -19,8 +19,8 @@ mise run golden:check       # golden期待値が旧カーネル再生成とbyte�
 mise run bench:core         # kernel bench（Rust core vs 旧カーネルref harness, make+g++必要）
 ```
 
-描画コアの契約は `docs/spec/render-core-contract.md`、C ABI は
-`sep_color_core_abi.h`（ホスト層）/ `core/render-ffi`（実装）。
+描画コアの契約は `docs/render-core-contract.md`、C ABI は
+`sep_color_core_abi.h`（ホスト層）/ `crates/render-ffi`（実装）。
 
 ## 作業開始の流れ
 1. Issue番号と同じ名前のbranchを作る（例: `4`）
@@ -31,7 +31,7 @@ mise run bench:core         # kernel bench（Rust core vs 旧カーネルref har
 ## 実機・GUI検証の境界
 - 実AE検証は `verify/ae-a8n/`（ae-a8n）経由のみ認定。未認定経路・fallback は禁止。
 - ホスト外比較は `verify/aexlo/`（aexlo。win x64 / mac arm64 専用）。
-- NOT_RUN は成功扱いしない。未実施は必ず理由とともに記録する（docs/adr/0003-verification-plan.md）。
+- NOT_RUN は成功扱いしない。未実施は必ず理由とともに記録する（docs/adr/ADR-0003-verification-plan.md）。
 
 ## Skill routing
 - aude-skills の版確認・更新・追加選定 → `skill-selection`
@@ -55,4 +55,4 @@ mise run bench:core         # kernel bench（Rust core vs 旧カーネルref har
 | skill-selection | Skillの選定・更新・版確認 | `.agents/skills/skill-selection/SKILL.md` |
 | writing-discipline | 文章記述前の規律確認 | `.agents/skills/writing-discipline/SKILL.md` |
 
-採用根拠・見送り理由は `docs/adr/0002-skill-selection.md`。
+採用根拠・見送り理由は `docs/adr/ADR-0002-skill-selection.md`。

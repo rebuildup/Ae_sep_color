@@ -5,13 +5,13 @@ golden期待値の生成（`make golden`）と性能比較（`make lib` → benc
 
 ## 旧カーネルの調達（verbatim snapshot）
 
-- 正本: `ref/old/sep_color.cpp` — 移行前（branch `1` HEAD `fb2c2a05c2f74070717b181436a151eb685abe99`）
+- 正本: `ref/snapshot/sep_color.cpp` — 移行前（branch `1` HEAD `fb2c2a05c2f74070717b181436a151eb685abe99`）
   の `sep_color.cpp` の **バイト同一のsnapshot**。sha256
   `c22d715786106697b711fc107e2632aa044f0777bff1d55ca4a3061bb5dc35da`
   （`make check-snapshot` で検証）。
 - ホスト層置換後も本snapshotは更新しない。旧カーネルの比較基準を固定する。
 - `ref/extract.sh` が marker（正規表現）で関数ブロックを brace-counting で抽出し
-  `build/old_kernel.inc` を生成する（空白行含め verbatim、手修正なし）。
+  `build/snapshot_kernel.inc` を生成する（空白行含め verbatim、手修正なし）。
 
 ### 抽出対象（`ref/Makefile` の MARKERS）
 
@@ -25,7 +25,7 @@ golden期待値の生成（`make golden`）と性能比較（`make lib` → benc
 | `IteratePix32` / `Render32Iterate` | 32bpp 経路 |
 | `Render` | 深度ディスパッチ |
 
-## suite呼び出しの stub 代替箇所（`ref/ae_stub/ae_stub.h`）
+## suite呼び出しの stub 代替箇所（`ref/ae_stub.h`）
 
 旧コードの **カーネル部分は未変更** のまま、以下のAE suite呼び出しのみを最小stubで代替する:
 
@@ -39,7 +39,7 @@ golden期待値の生成（`make golden`）と性能比較（`make lib` → benc
 補足:
 - (2) の行範囲は、旧suiteが`area.top/bottom`をどう扱うかによらず出力が等価になる
   （bbox外の行の x 範囲は円外のみのため早期判定でcopyされる）ことを
-  docs/spec/render-core-contract.md に記録した。
+  docs/render-core-contract.md に記録した。
 - (3) の「画素領域のみ」は、AEが同一ジオメトリのworldを割り当てるため
   実運用で差が出ない領域（行padding）の契約を本harnessが定義したもの。
 
@@ -49,7 +49,7 @@ dumpは **AE world の物理メモリ順 = `PF_Pixel{alpha, red, green, blue}`**
 （8bpp u8、16bpp u16 LE、32bpp f32 LE）。行paddingを含む全行分。
 共通契約（SUPERVISION §5.2）の「BGRA」は論理的なpremultiplied 4chを指すもので、
 物理バイト順はAEネイティブ（A,R,G,B）とする（swizzle無しでbit等価を出すため）。
-この解釈の逸脱は docs/spec/render-core-contract.md と ADR-0004 に記録し、
+この解釈の逸脱は docs/render-core-contract.md と ADR-0004 に記録し、
 監督確認事項としてある。
 
 ## 参照契約の固定: `-ffp-contract=off`

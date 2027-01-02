@@ -2,7 +2,7 @@
 #
 # Both jobs require the AE SDK, which CI downloads with the secret
 # `AE_SDK_DOWNLOAD_TOKEN`. That token is currently expired (user action
-# required; see docs/adr/0003-verification-plan.md), so these jobs are
+# required; see docs/adr/ADR-0003-verification-plan.md), so these jobs are
 # expected to fail at the SDK step until the token is restored. Until then
 # every run is recorded as NOT_RUN — never treated as success or as evidence.
 #
@@ -13,6 +13,9 @@ name: verify
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   # NOTE: the kernel bench job lives in core.yml behind a workflow_dispatch
@@ -37,14 +40,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Fetch the AE SDK 25.6 (requires AE_SDK_DOWNLOAD_TOKEN)
-        run: echo "See docs/adr/0003-verification-plan.md; this step fails until the token is restored"
+        run: echo "See docs/adr/ADR-0003-verification-plan.md; this step fails until the token is restored"
 
       # NOTE: the steps below are the intended flow. They are exercised for
       # the first time when the SDK token is restored; aexlo API drift is
       # fixed then (verify/aexlo/README.md).
       #
       # - Build the CANDIDATE plugin from HEAD (cargo build --release in
-      #   core/, then the platform project build).
+      #   crates/, then the platform project build).
       # - Check out the baseline SHA (recorded in the PR body) into old/ and
       #   build the OLD plugin.
       # - cargo run --release -p aexlo-compare -- render (old, then new) and

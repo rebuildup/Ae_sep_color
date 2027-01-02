@@ -5,9 +5,9 @@
 #   golden  - regenerate verify/golden/ raw dumps + manifest.json (deterministic)
 #   lib     - build build/libref_kernel.a exposing ref_render_frame (bench FFI)
 #
-# The old kernel is extracted VERBATIM from ref/old/sep_color.cpp (a snapshot
+# The old kernel is extracted VERBATIM from ref/snapshot/sep_color.cpp (a snapshot
 # of the pre-migration implementation) with ref/extract.sh into
-# build/old_kernel.inc. See ref/README.md for the stub substitution list.
+# build/snapshot_kernel.inc. See ref/README.md for the stub substitution list.
 
 CXX ?= g++
 OPT ?= -O2
@@ -15,10 +15,10 @@ OPT ?= -O2
 # default to FMA contraction (e.g. Ubuntu 24.04 GCC targets x86-64-v3 and
 # contracts `a*b+c` in C++) change the 32bpp blend rounding, so the golden
 # fixtures would not reproduce across machines. See ref/README.md.
-CXXFLAGS ?= $(OPT) -std=c++17 -Wall -Wextra -ffp-contract=off -I. -Iae_stub -Ibuild
+CXXFLAGS ?= $(OPT) -std=c++17 -Wall -Wextra -ffp-contract=off -I. -Ibuild
 
-SRC := old/sep_color.cpp
-INC := build/old_kernel.inc
+SRC := snapshot/sep_color.cpp
+INC := build/snapshot_kernel.inc
 
 # Snapshot provenance (must match ref/README.md).
 KERNEL_SHA256 := c22d715786106697b711fc107e2632aa044f0777bff1d55ca4a3061bb5dc35da
@@ -47,30 +47,30 @@ $(INC): extract.sh $(SRC)
 	mkdir -p build
 	./extract.sh $(SRC) $@ $(MARKERS)
 
-build/old_kernel.o: src/old_kernel.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h
+build/snapshot_kernel.o: src/snapshot_kernel.cpp $(INC) ae_stub.h src/snapshot_kernel_entry.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-build/golden_main.o: src/golden_main.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h ref_abi.h
+build/golden_main.o: src/golden_main.cpp $(INC) ae_stub.h src/snapshot_kernel_entry.h kernel_abi.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) \
 		-DREF_BASELINE_SHA='"$(BASELINE_SHA)"' \
 		-DREF_GENERATED_BY='"$(GENERATED_BY)"' \
 		-c -o $@ $<
 
-build/ref_abi.o: src/ref_abi.cpp $(INC) ae_stub/ae_stub.h src/old_kernel_entry.h ref_abi.h
+build/ref_abi.o: src/ref_abi.cpp $(INC) ae_stub.h src/snapshot_kernel_entry.h kernel_abi.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-build/harness: build/golden_main.o build/old_kernel.o
+build/harness: build/golden_main.o build/snapshot_kernel.o
 	$(CXX) $(OPT) -o $@ $^
 
-build/libref_kernel.a: build/ref_abi.o build/old_kernel.o
+build/libref_kernel.a: build/ref_abi.o build/snapshot_kernel.o
 	rm -f $@
 	ar rcs $@ $^
 
 golden: build/harness
-	mkdir -p ../verify/golden/input ../verify/golden/expected
+	mkdir -p ../verify/golden/cases
 	./build/harness golden ../verify/golden $(SRC)
 
 lib: build/libref_kernel.a

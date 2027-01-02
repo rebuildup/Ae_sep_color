@@ -5,11 +5,11 @@
 // conversion loses at most 1/65536 deg; this path is used for performance
 // measurement only (golden equivalence goes through src/golden_main.cpp,
 // which feeds exact parameter-level values).
-#include "ae_stub/ae_stub.h"
+#include "ae_stub.h"
 
-#include "../ref_abi.h"
+#include "../kernel_abi.h"
 
-#include "old_kernel_entry.h"
+#include "snapshot_kernel_entry.h"
 
 #include <cmath>
 
