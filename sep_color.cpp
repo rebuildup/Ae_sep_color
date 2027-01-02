@@ -271,7 +271,7 @@ static PF_Err Render(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *para
 	case AcStatus_Panic:
 	case AcStatus_Internal:
 	default:
-		return PF_Err_INTERNAL;
+		return PF_Err_INTERNAL_STRUCT_DAMAGED;
 	}
 }
 

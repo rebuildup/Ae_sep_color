@@ -3,6 +3,7 @@
 
 [tools]
 bun = "1.4.5"
+rust = "stable"
 xcodegen = "2.46.0" # macOS build (folded from PR #3, SDK 25.6)
 
 [tasks.skills-bootstrap]
