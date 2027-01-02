@@ -2,881 +2,31 @@
 
 #include "sep_color_Strings.h"
 
-#include <algorithm>
-
-#include <cmath>
-
 #include <cstring>
-
-#include <vector>
 
 // Define PF_WorldFlag_FLOAT if not already defined in SDK
 #ifndef PF_WorldFlag_FLOAT
 #define PF_WorldFlag_FLOAT 0x00000002  // 32-bit float world flag
 #endif
 
-// Named constants for magic numbers
+// Rust render core C ABI (see sep_color_core_abi.h / docs/render-core-contract.md).
+#include "sep_color_core_abi.h"
+#include "AE_EffectPixelFormat.h"
+
+// ---------------------------------------------------------------------------
+// Host layer (Issue #4: render-core migration)
+// ---------------------------------------------------------------------------
+// The render kernel lives in crates/render-ffi (Rust). This host layer keeps
+// only what the SDK owns: depth detection from the output world, parameter
+// unit conversion, and wrapping the AE worlds as AcBuffer descriptors
+// (sep_color_core_abi.h). The kernel handles the circle-mode bulk copy and
+// the bbox iteration internally; no PF_Iterate suite is used.
+//
+// NOTE: this file is reviewed but NOT compile-verified in this environment
+// (Linux, no AE SDK). Rust-side verification runs in .github/workflows/
+// core.yml; the C++ compile check runs in CI once the SDK token is restored
+// (see docs/adr/ADR-0003-verification-plan.md).
 
-namespace Constants {
-
-	// Mathematical constants
-
-	constexpr float PI = 3.14159265358979323846f;              // Pi constant
-
-	constexpr float INV_SQRT_2 = 0.70710678118654752440f;       // 1/sqrt(2) for edge width
-
-	constexpr float EDGE_WIDTH = INV_SQRT_2;                   // Anti-aliasing edge width (1/sqrt(2))
-
-	// Coverage thresholds for early-outs
-
-	constexpr float COVERAGE_EPSILON = 0.0001f;                // Below this: skip blending (use input)
-
-	constexpr float COVERAGE_FULL = 0.9999f;                   // Above this: full coverage (use effect color)
-
-	// Angle conversion
-
-	constexpr float DEG_TO_RAD = PI / 180.0f;                  // Degrees to radians conversion
-
-	// Color conversion constants
-
-	constexpr float COLOR_8BIT_MAX = 255.0f;                   // 8-bit color maximum
-
-	constexpr float COLOR_16BIT_MAX = 32768.0f;                // 16-bit color maximum
-
-	constexpr float COLOR_SCALE_8_TO_16 = COLOR_16BIT_MAX / COLOR_8BIT_MAX;  // 32768/255
-
-	constexpr float COLOR_SCALE_8_TO_FLOAT = 1.0f / COLOR_8BIT_MAX;          // 1/255
-
-	constexpr float COLOR_ROUND_OFFSET_16 = 127.0f;            // Rounding offset for 16-bit conversion
-
-}
-
-// Feature switches removed - always use PF_Iterate suites for MFR safety
-// Manual threading (std::thread) violates SDK guidelines
-
-// (forward declarations moved below with other fast paths)
-
-/**
- * Performance optimization overview for sep_color plugin
- *
- * 0. Bit depth support: 8/16/32-bit
- *    - 8-bit (PF_Pixel: 0-255)
- *    - 16-bit (PF_Pixel16: 0-32768)
- *    - 32-bit float (PF_PixelFloat: 0.0-1.0)
- *    - Template specialization (PixelTraits) for zero-overhead
- *
- * 1. MFR-safe threading using PF_Iterate suites
- *    - Uses AE's built-in thread pool (PF_OutFlag2_SUPPORTS_THREADED_RENDERING)
- *    - No manual std::thread creation - avoids SDK violations
- *    - AE handles abort checking and parallelism
- *
- * 2. Analytical anti-aliasing
- *    - Line mode: distance-based gradient
- *    - Circle mode: radial gradient
- *    - Smooth transitions compatible with AE standards
- *
- * 3. Memory access optimizations
- *    - Pointer references to avoid struct copies
- *    - Precomputed constants (edge_width, trig functions)
- *    - Early-outs for transparent pixels
- */
-
-// ============================================================================
-
-// Legacy wrappers for backward compatibility
-// Use inline blend functions to avoid dependency on SDK's PixelTraits::Blend
-
-static inline A_u_char FastBlend(A_u_char src, A_u_char dst, float coverage_alpha)
-
-{
-
-	return static_cast<A_u_char>(src + (dst - src) * coverage_alpha + 0.5f);
-
-}
-
-static inline A_u_short FastBlend16(A_u_short src, A_u_short dst, float coverage_alpha)
-
-{
-
-	return static_cast<A_u_short>(src + (dst - src) * coverage_alpha + 0.5f);
-
-}
-
-static inline float FastBlendFloat(float src, float dst, float coverage_alpha)
-
-{
-
-	return src + (dst - src) * coverage_alpha;
-
-}
-
-struct SepColorGlobalData
-
-{
-
-};
-
-// -------------------------------------------------------------
-
-// IterateRefcon structure definition for PF_Iterate callbacks
-
-// -------------------------------------------------------------
-
-struct IterateRefcon {
-    int width;
-    int height;
-    float downsample_x;
-    float downsample_y;
-    int anchor_x;
-    int anchor_y;
-    float angle;
-    float radius;
-    int mode;
-    float edge_width;
-    float inv_edge_width;
-    PF_Pixel color8;
-    A_u_short r16, g16, b16;
-    float cs, sn;
-    float r_minus2, r_plus2;
-};
-
-// -------------------------------------------------------------
-
-// PF_Iterate callback for 8-bit pixels
-
-// -------------------------------------------------------------
-
-static PF_Err IteratePix8(void *refcon, A_long x, A_long y, PF_Pixel *in, PF_Pixel *out)
-
-{
-
-	const IterateRefcon *rc = reinterpret_cast<const IterateRefcon *>(refcon);
-
-	const float fx = (static_cast<float>(x) - rc->anchor_x) * rc->downsample_x;
-
-	const float fy = (static_cast<float>(y) - rc->anchor_y) * rc->downsample_y;
-
-	float coverage = 0.0f;
-
-	if (rc->mode == 1)
-
-	{
-
-		const float rot_x = fx * rc->cs + fy * rc->sn;
-
-		if (rot_x <= -rc->edge_width)
-
-		{
-
-			*out = *in;
-
-			return PF_Err_NONE;
-
-		}
-
-		if (rot_x >= rc->edge_width)
-
-		{
-
-			out->red = rc->color8.red;
-
-			out->green = rc->color8.green;
-
-			out->blue = rc->color8.blue;
-
-			out->alpha = in->alpha;
-
-			return PF_Err_NONE;
-
-		}
-
-		const float sd = rot_x * rc->inv_edge_width;
-
-		coverage = (sd + 1.0f) * 0.5f;
-
-	}
-
-	else
-
-	{
-
-		const float dist2 = fx * fx + fy * fy;
-
-		if (dist2 >= rc->r_plus2)
-
-		{
-
-			*out = *in;
-
-			return PF_Err_NONE;
-
-		}
-
-		if (dist2 <= rc->r_minus2)
-
-		{
-
-			out->red = rc->color8.red;
-
-			out->green = rc->color8.green;
-
-			out->blue = rc->color8.blue;
-
-			out->alpha = in->alpha;
-
-			return PF_Err_NONE;
-
-		}
-
-		const float dist = sqrtf(dist2);
-
-		const float sd = (rc->radius - dist) * rc->inv_edge_width;
-
-		coverage = (sd + 1.0f) * 0.5f;
-
-	}
-
-	if (coverage <= Constants::COVERAGE_EPSILON)
-
-	{
-
-		*out = *in;
-
-		return PF_Err_NONE;
-
-	}
-
-	if (coverage >= Constants::COVERAGE_FULL)
-
-	{
-
-		out->red = rc->color8.red;
-
-		out->green = rc->color8.green;
-
-		out->blue = rc->color8.blue;
-
-		out->alpha = in->alpha;
-
-		return PF_Err_NONE;
-
-	}
-
-	out->red = FastBlend(in->red, rc->color8.red, coverage);
-
-	out->green = FastBlend(in->green, rc->color8.green, coverage);
-
-	out->blue = FastBlend(in->blue, rc->color8.blue, coverage);
-
-	out->alpha = in->alpha;
-
-	return PF_Err_NONE;
-
-}
-
-static PF_Err Render8Iterate(
-
-	PF_InData *in_data,
-
-	PF_OutData *out_data,
-
-	PF_ParamDef *params[],
-
-	PF_LayerDef *output,
-
-	PF_Pixel *input_pixels,
-
-	PF_Pixel *output_pixels)
-
-{
-
-	PF_Err err = PF_Err_NONE;
-
-	(void)out_data;
-
-	(void)input_pixels;
-
-	(void)output_pixels; // AE passes worlds in iterate call
-
-	IterateRefcon rc{};
-
-	rc.width = output->width;
-
-	rc.height = output->height;
-
-	rc.downsample_x = static_cast<float>(in_data->downsample_x.den) / static_cast<float>(in_data->downsample_x.num);
-
-	rc.downsample_y = static_cast<float>(in_data->downsample_y.den) / static_cast<float>(in_data->downsample_y.num);
-
-	rc.anchor_x = (params[ID_ANCHOR_POINT]->u.td.x_value >> 16);
-
-	rc.anchor_y = (params[ID_ANCHOR_POINT]->u.td.y_value >> 16);
-
-	rc.angle = static_cast<float>(params[ID_ANGLE]->u.ad.value >> 16) * Constants::DEG_TO_RAD;
-	rc.cs = cosf(rc.angle);
-	rc.sn = sinf(rc.angle);
-
-	rc.radius = static_cast<float>(params[ID_RADIUS]->u.fs_d.value);
-
-	rc.mode = params[ID_MODE]->u.pd.value;
-
-	rc.edge_width = Constants::EDGE_WIDTH;
-
-	rc.inv_edge_width = 1.0f / rc.edge_width;
-
-	rc.color8 = params[ID_COLOR]->u.cd.value;
-
-	// Precompute for speed
-
-	rc.cs = cosf(rc.angle);
-
-	rc.sn = sinf(rc.angle);
-
-	const float r_minus8 = rc.radius - rc.edge_width;
-
-	const float r_plus8 = rc.radius + rc.edge_width;
-
-	rc.r_minus2 = r_minus8 * r_minus8;
-
-	rc.r_plus2 = r_plus8 * r_plus8;
-
-	AEGP_SuiteHandler suites(in_data->pica_basicP);
-
-	PF_Rect area{0, 0, output->width, output->height};
-
-	if (rc.mode != 1)
-
-	{
-
-		// Circle mode only affects a bounded region; copy input -> output once
-
-		// so pixels outside the circle keep their original color/alpha.
-
-		err = PF_COPY(&params[ID_INPUT]->u.ld, output, nullptr, nullptr);
-
-		if (err != PF_Err_NONE)
-
-		{
-
-			return err;
-
-		}
-
-		const float ex = (rc.radius + rc.edge_width) / std::max(rc.downsample_x, 1e-6f);
-
-		const float ey = (rc.radius + rc.edge_width) / std::max(rc.downsample_y, 1e-6f);
-
-		const int x0 = std::max(0, static_cast<int>(std::floor(rc.anchor_x - ex)));
-
-		const int x1 = std::min(rc.width, static_cast<int>(std::ceil(rc.anchor_x + ex)) + 1);
-
-		const int y0 = std::max(0, static_cast<int>(std::floor(rc.anchor_y - ey)));
-
-		const int y1 = std::min(rc.height, static_cast<int>(std::ceil(rc.anchor_y + ey)) + 1);
-
-		area.left = x0;
-
-		area.right = x1;
-
-		area.top = y0;
-
-		area.bottom = y1;
-
-	}
-
-	PF_EffectWorld *src = &params[0]->u.ld;
-
-	err = suites.Iterate8Suite1()->iterate(
-
-		in_data,
-
-		0,
-
-		output->height,
-
-		src,
-
-		&area,
-
-		&rc,
-
-		IteratePix8,
-
-		output);
-
-	return err;
-
-}
-
-// PF_Iterate callback for 16-bit pixels
-
-static PF_Err IteratePix16(void *refcon, A_long x, A_long y, PF_Pixel16 *in, PF_Pixel16 *out)
-
-{
-
-	const IterateRefcon *rc = reinterpret_cast<const IterateRefcon *>(refcon);
-
-	const float fx = (static_cast<float>(x) - rc->anchor_x) * rc->downsample_x;
-
-	const float fy = (static_cast<float>(y) - rc->anchor_y) * rc->downsample_y;
-
-	float coverage;
-
-	if (rc->mode == 1)
-
-	{
-
-		const float rot_x = fx * rc->cs + fy * rc->sn;
-
-		if (rot_x <= -rc->edge_width)
-
-		{
-
-			*out = *in;
-
-			return PF_Err_NONE;
-
-		}
-
-		if (rot_x >= rc->edge_width)
-
-		{
-
-			out->red = rc->r16;
-
-			out->green = rc->g16;
-
-			out->blue = rc->b16;
-
-			out->alpha = in->alpha;
-
-			return PF_Err_NONE;
-
-		}
-
-		const float sd = rot_x * rc->inv_edge_width;
-
-		coverage = (sd + 1.0f) * 0.5f;
-
-	}
-
-	else
-
-	{
-
-		const float dist2 = fx * fx + fy * fy;
-
-		if (dist2 >= rc->r_plus2)
-
-		{
-
-			*out = *in;
-
-			return PF_Err_NONE;
-
-		}
-
-		if (dist2 <= rc->r_minus2)
-
-		{
-
-			out->red = rc->r16;
-
-			out->green = rc->g16;
-
-			out->blue = rc->b16;
-
-			out->alpha = in->alpha;
-
-			return PF_Err_NONE;
-
-		}
-
-		const float dist = sqrtf(dist2);
-
-		const float sd = (rc->radius - dist) * rc->inv_edge_width;
-
-		coverage = (sd + 1.0f) * 0.5f;
-
-	}
-
-	if (coverage <= Constants::COVERAGE_EPSILON)
-
-	{
-
-		*out = *in;
-
-		return PF_Err_NONE;
-
-	}
-
-	if (coverage >= Constants::COVERAGE_FULL)
-
-	{
-
-		out->red = rc->r16;
-
-		out->green = rc->g16;
-
-		out->blue = rc->b16;
-
-		out->alpha = in->alpha;
-
-		return PF_Err_NONE;
-
-	}
-
-	out->red = FastBlend16(in->red, rc->r16, coverage);
-
-	out->green = FastBlend16(in->green, rc->g16, coverage);
-
-	out->blue = FastBlend16(in->blue, rc->b16, coverage);
-
-	out->alpha = in->alpha;
-
-	return PF_Err_NONE;
-
-}
-
-static PF_Err Render16Iterate(
-
-	PF_InData *in_data,
-
-	PF_OutData *out_data,
-
-	PF_ParamDef *params[],
-
-	PF_LayerDef *output,
-
-	PF_Pixel16 *input_pixels,
-
-	PF_Pixel16 *output_pixels)
-
-{
-
-	PF_Err err = PF_Err_NONE;
-
-	(void)out_data;
-
-	(void)input_pixels;
-
-	(void)output_pixels;
-
-	IterateRefcon rc{};
-
-	rc.width = output->width;
-
-	rc.height = output->height;
-
-	rc.downsample_x = static_cast<float>(in_data->downsample_x.den) / static_cast<float>(in_data->downsample_x.num);
-
-	rc.downsample_y = static_cast<float>(in_data->downsample_y.den) / static_cast<float>(in_data->downsample_y.num);
-
-	rc.anchor_x = (params[ID_ANCHOR_POINT]->u.td.x_value >> 16);
-
-	rc.anchor_y = (params[ID_ANCHOR_POINT]->u.td.y_value >> 16);
-
-	rc.angle = static_cast<float>(params[ID_ANGLE]->u.ad.value >> 16) * Constants::DEG_TO_RAD;
-	rc.cs = cosf(rc.angle);
-	rc.sn = sinf(rc.angle);
-
-	rc.radius = static_cast<float>(params[ID_RADIUS]->u.fs_d.value);
-
-	rc.mode = params[ID_MODE]->u.pd.value;
-
-	rc.edge_width = Constants::EDGE_WIDTH;
-
-	rc.inv_edge_width = 1.0f / rc.edge_width;
-
-	rc.color8 = params[ID_COLOR]->u.cd.value;
-
-	// Precompute for speed
-
-	rc.cs = cosf(rc.angle);
-
-	rc.sn = sinf(rc.angle);
-
-	const float r_minus8 = rc.radius - rc.edge_width;
-
-	const float r_plus8 = rc.radius + rc.edge_width;
-
-	rc.r_minus2 = r_minus8 * r_minus8;
-
-	rc.r_plus2 = r_plus8 * r_plus8;
-
-	rc.r16 = static_cast<A_u_short>((rc.color8.red * Constants::COLOR_SCALE_8_TO_16 + Constants::COLOR_ROUND_OFFSET_16));
-
-	rc.g16 = static_cast<A_u_short>((rc.color8.green * Constants::COLOR_SCALE_8_TO_16 + Constants::COLOR_ROUND_OFFSET_16));
-
-	rc.b16 = static_cast<A_u_short>((rc.color8.blue * Constants::COLOR_SCALE_8_TO_16 + Constants::COLOR_ROUND_OFFSET_16));
-
-	AEGP_SuiteHandler suites(in_data->pica_basicP);
-
-	PF_Rect area{0, 0, output->width, output->height};
-
-	if (rc.mode != 1)
-
-	{
-
-		// Circle mode: copy full frame once, then iterate only over the
-
-		// affected bounding box so alpha outside remains unchanged.
-
-		err = PF_COPY(&params[ID_INPUT]->u.ld, output, nullptr, nullptr);
-
-		if (err != PF_Err_NONE)
-
-		{
-
-			return err;
-
-		}
-
-		const float ex = (rc.radius + rc.edge_width) / std::max(rc.downsample_x, 1e-6f);
-
-		const float ey = (rc.radius + rc.edge_width) / std::max(rc.downsample_y, 1e-6f);
-
-		const int x0 = std::max(0, static_cast<int>(std::floor(rc.anchor_x - ex)));
-
-		const int x1 = std::min(rc.width, static_cast<int>(std::ceil(rc.anchor_x + ex)) + 1);
-
-		const int y0 = std::max(0, static_cast<int>(std::floor(rc.anchor_y - ey)));
-
-		const int y1 = std::min(rc.height, static_cast<int>(std::ceil(rc.anchor_y + ey)) + 1);
-
-		area.left = x0;
-
-		area.right = x1;
-
-		area.top = y0;
-
-		area.bottom = y1;
-
-	}
-
-	PF_EffectWorld *src = &params[0]->u.ld;
-
-	err = suites.Iterate16Suite1()->iterate(
-
-		in_data,
-
-		0,
-
-		output->height,
-
-		src,
-
-		&area,
-
-		&rc,
-
-		IteratePix16,
-
-		output);
-
-	return err;
-
-}
-
-static PF_Err IteratePix32(void *refcon, A_long x, A_long y, PF_PixelFloat *in, PF_PixelFloat *out)
-
-{
-
-	const IterateRefcon *rc = reinterpret_cast<const IterateRefcon *>(refcon);
-
-	const float fx = (static_cast<float>(x) - rc->anchor_x) * rc->downsample_x;
-
-	const float fy = (static_cast<float>(y) - rc->anchor_y) * rc->downsample_y;
-
-	float coverage;
-
-	if (rc->mode == 1)
-
-	{
-
-		const float rot_x = fx * rc->cs + fy * rc->sn;
-
-		const float sd = rot_x * rc->inv_edge_width;
-
-		coverage = std::max(0.0f, std::min(1.0f, (sd + 1.0f) * 0.5f));
-
-	}
-
-	else
-
-	{
-
-		const float dist = sqrtf(fx * fx + fy * fy);
-
-		const float sd = (rc->radius - dist) * rc->inv_edge_width;
-
-		coverage = std::max(0.0f, std::min(1.0f, (sd + 1.0f) * 0.5f));
-
-	}
-
-	if (coverage <= Constants::COVERAGE_EPSILON)
-
-	{
-
-		*out = *in;
-
-		return PF_Err_NONE;
-
-	}
-
-	const float r = static_cast<float>(rc->color8.red) * Constants::COLOR_SCALE_8_TO_FLOAT;
-
-	const float g = static_cast<float>(rc->color8.green) * Constants::COLOR_SCALE_8_TO_FLOAT;
-
-	const float b = static_cast<float>(rc->color8.blue) * Constants::COLOR_SCALE_8_TO_FLOAT;
-
-	if (coverage >= Constants::COVERAGE_FULL)
-
-	{
-
-		out->red = r;
-
-		out->green = g;
-
-		out->blue = b;
-
-		out->alpha = in->alpha;
-
-		return PF_Err_NONE;
-
-	}
-
-	out->red = FastBlendFloat(in->red, r, coverage);
-
-	out->green = FastBlendFloat(in->green, g, coverage);
-
-	out->blue = FastBlendFloat(in->blue, b, coverage);
-
-	out->alpha = in->alpha;
-
-	return PF_Err_NONE;
-
-}
-
-static PF_Err Render32Iterate(
-
-	PF_InData *in_data,
-
-	PF_OutData *out_data,
-
-	PF_ParamDef *params[],
-
-	PF_LayerDef *output,
-
-	PF_PixelFloat *input_pixels,
-
-	PF_PixelFloat *output_pixels)
-
-{
-
-	PF_Err err = PF_Err_NONE;
-
-	(void)out_data;
-
-	(void)input_pixels;
-
-	(void)output_pixels;
-
-	IterateRefcon rc{};
-
-	rc.width = output->width;
-
-	rc.height = output->height;
-
-	rc.downsample_x = static_cast<float>(in_data->downsample_x.den) / static_cast<float>(in_data->downsample_x.num);
-
-	rc.downsample_y = static_cast<float>(in_data->downsample_y.den) / static_cast<float>(in_data->downsample_y.num);
-
-	rc.anchor_x = (params[ID_ANCHOR_POINT]->u.td.x_value >> 16);
-
-	rc.anchor_y = (params[ID_ANCHOR_POINT]->u.td.y_value >> 16);
-
-	rc.angle = static_cast<float>(params[ID_ANGLE]->u.ad.value >> 16) * Constants::DEG_TO_RAD;
-	rc.cs = cosf(rc.angle);
-	rc.sn = sinf(rc.angle);
-
-	rc.radius = static_cast<float>(params[ID_RADIUS]->u.fs_d.value);
-
-	rc.mode = params[ID_MODE]->u.pd.value;
-
-	rc.edge_width = Constants::EDGE_WIDTH;
-
-	rc.inv_edge_width = 1.0f / rc.edge_width;
-
-	rc.color8 = params[ID_COLOR]->u.cd.value;
-
-	AEGP_SuiteHandler suites(in_data->pica_basicP);
-
-	PF_Rect area{0, 0, output->width, output->height};
-
-	if (rc.mode != 1)
-
-	{
-
-		// Circle mode: copy full frame once, then iterate only over the
-
-		// affected bounding box so alpha outside remains unchanged.
-
-		err = PF_COPY(&params[ID_INPUT]->u.ld, output, nullptr, nullptr);
-
-		if (err != PF_Err_NONE)
-
-		{
-
-			return err;
-
-		}
-
-		const float ex = (rc.radius + rc.edge_width) / std::max(rc.downsample_x, 1e-6f);
-
-		const float ey = (rc.radius + rc.edge_width) / std::max(rc.downsample_y, 1e-6f);
-
-		const int x0 = std::max(0, static_cast<int>(std::floor(rc.anchor_x - ex)));
-
-		const int x1 = std::min(rc.width, static_cast<int>(std::ceil(rc.anchor_x + ex)) + 1);
-
-		const int y0 = std::max(0, static_cast<int>(std::floor(rc.anchor_y - ey)));
-
-		const int y1 = std::min(rc.height, static_cast<int>(std::ceil(rc.anchor_y + ey)) + 1);
-
-		area.left = x0;
-
-		area.right = x1;
-
-		area.top = y0;
-
-		area.bottom = y1;
-
-	}
-
-	PF_EffectWorld *src = &params[0]->u.ld;
-
-	err = suites.IterateFloatSuite1()->iterate(
-
-		in_data,
-
-		0,
-
-		output->height,
-
-		src,
-
-		&area,
-
-		&rc,
-
-		IteratePix32,
-
-		output);
-
-	return err;
-
-}
 
 static PF_Err
 
@@ -1052,57 +202,100 @@ static PF_Err ParamsSetup(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef 
 
 }
 
-// Main render function with bit-depth detection
-// Always uses PF_Iterate suites for MFR-safe threading
-
+// Host render entry: converts parameters to kernel units and calls the
+// Rust render core (sep_color_render_frame).
 static PF_Err Render(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *params[], PF_LayerDef *output)
-
 {
-
-	PF_Err err = PF_Err_NONE;
-
 	(void)out_data;
 
-	// Determine bit depth using SDK-standard approach
-	// Priority: 32-bit float -> 16-bit -> 8-bit
-
+	// Depth detection: 32-bit float -> 16-bit deep -> 8-bit default.
+	// PF_WorldFlag_FLOAT (bit1) is unreliable — AE sets it (as
+	// PF_WorldFlag_WRITEABLE) on ordinary 8bpc output worlds, which made the
+	// legacy heuristic misdetect every writable 8bpc world as float and fed
+	// an 8bpp buffer to the 32bpp kernel path (Issue #16). The authoritative
+	// route is PF_GetPixelFormat == PF_PixelFormat_ARGB128; the world_flags
+	// check remains only as a fallback when the suite is unavailable.
 	bool is_32bit_float = false;
-
-	// Check world_flags for 32-bit float (PF_OutFlag2_FLOAT_COLOR_AWARE)
-	// PF_WORLD_IS_DEEP checks for 16-bit, so if it's not deep but world_flags indicate float
-	if (!PF_WORLD_IS_DEEP(output))
-
 	{
-		// Check world_flags for 32-bit float format
-		// output->world_flags & PF_WorldFlag_FLOAT indicates 32-bit float
-		is_32bit_float = (output->world_flags & PF_WorldFlag_FLOAT) != 0;
+		PF_PixelFormat pixfmt = PF_PixelFormat_INVALID;
+		PF_WorldSuite2 *world_suiteP = NULL;
+		A_Err suite_err = in_data->pica_basicP->AcquireSuite(
+			kPFWorldSuite,
+			kPFWorldSuiteVersion2,
+			(const void**)&world_suiteP);
+		if (suite_err == A_Err_NONE && world_suiteP != NULL)
+		{
+			PF_Err fmt_err = world_suiteP->PF_GetPixelFormat(output, &pixfmt);
+			if (fmt_err == PF_Err_NONE)
+			{
+				is_32bit_float = (pixfmt == PF_PixelFormat_ARGB128);
+			}
+		}
+		if (!is_32bit_float && pixfmt == PF_PixelFormat_INVALID)
+		{
+			is_32bit_float = !PF_WORLD_IS_DEEP(output) &&
+				(output->world_flags & PF_WorldFlag_FLOAT) != 0;
+		}
 	}
+	const A_u_char depth = is_32bit_float ? 32 : (PF_WORLD_IS_DEEP(output) ? 16 : 8);
 
-	if (is_32bit_float)
+	// Kernel-unit parameter conversion (docs/render-core-contract.md):
+	// fixed-point >> 16, angle to radians, downsample den/num.
+	const float kPi = 3.14159265358979323846f;
+	const float kDegToRad = kPi / 180.0f;
 
+	AcParams ac_params;
+	memset(&ac_params, 0, sizeof(ac_params));
+	ac_params.anchor_x = (params[ID_ANCHOR_POINT]->u.td.x_value >> 16);
+	ac_params.anchor_y = (params[ID_ANCHOR_POINT]->u.td.y_value >> 16);
+	ac_params.mode = params[ID_MODE]->u.pd.value;
+	ac_params.angle_rad = static_cast<float>(params[ID_ANGLE]->u.ad.value >> 16) * kDegToRad;
+	ac_params.radius = static_cast<float>(params[ID_RADIUS]->u.fs_d.value);
+	const PF_Pixel color = params[ID_COLOR]->u.cd.value;
+	ac_params.color_red = color.red;
+	ac_params.color_green = color.green;
+	ac_params.color_blue = color.blue;
+	ac_params.downsample_x = static_cast<float>(in_data->downsample_x.den) / static_cast<float>(in_data->downsample_x.num);
+	ac_params.downsample_y = static_cast<float>(in_data->downsample_y.den) / static_cast<float>(in_data->downsample_y.num);
+
+	// Wrap the input layer world and the output world. AE allocates both
+	// worlds; they never alias and are aligned per depth.
+	PF_EffectWorld *input_world = &params[ID_INPUT]->u.ld;
+	AcBuffer input_buf;
+	input_buf.ptr = reinterpret_cast<A_u_char *>(input_world->data);
+	input_buf.geom.width = static_cast<uint32_t>(input_world->width);
+	input_buf.geom.height = static_cast<uint32_t>(input_world->height);
+	input_buf.geom.row_bytes = static_cast<size_t>(input_world->rowbytes);
+	input_buf.depth = depth;
+
+	AcBuffer output_buf;
+	output_buf.ptr = reinterpret_cast<A_u_char *>(output->data);
+	output_buf.geom.width = static_cast<uint32_t>(output->width);
+	output_buf.geom.height = static_cast<uint32_t>(output->height);
+	output_buf.geom.row_bytes = static_cast<size_t>(output->rowbytes);
+	output_buf.depth = depth;
+
+	AcStatus err_detail = AcStatus_Ok;
+	const AcStatus status = sep_color_render_frame(&ac_params, &input_buf, &output_buf, nullptr, &err_detail);
+
+	// Map core statuses to PF_Err (any validation failure is internal here;
+	// the kernel is deterministic and the worlds come from AE).
+	switch (status)
 	{
-		// 32-bit float rendering - always use PF_Iterate suite (MFR-safe)
-		err = Render32Iterate(in_data, out_data, params, output, nullptr, nullptr);
+	case AcStatus_Ok:
+		return PF_Err_NONE;
+	case AcStatus_NullArgument:
+	case AcStatus_InvalidGeometry:
+	case AcStatus_BufferTooSmall:
+	case AcStatus_UnsupportedDepth:
+	case AcStatus_Misaligned:
+	case AcStatus_Aliased:
+	case AcStatus_Overflow:
+	case AcStatus_Panic:
+	case AcStatus_Internal:
+	default:
+		return PF_Err_INTERNAL_STRUCT_DAMAGED;
 	}
-
-	// 16-bit detection
-	else if (PF_WORLD_IS_DEEP(output))
-
-	{
-		// 16-bit rendering - always use PF_Iterate suite (MFR-safe)
-		err = Render16Iterate(in_data, out_data, params, output, nullptr, nullptr);
-	}
-
-	// 8-bit rendering (default)
-	else
-
-	{
-		// 8-bit rendering - always use PF_Iterate suite (MFR-safe)
-		err = Render8Iterate(in_data, out_data, params, output, nullptr, nullptr);
-	}
-
-	return err;
-
 }
 
 extern "C" DllExport

@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/render-core", "crates/render-ffi"]
+# verify/aexlo is a standalone comparison driver with its own lockfile; it
+# is linted as its own workspace, not as a member of this one.
+exclude = ["verify/aexlo"]
+
+[profile.release]
+# Reference harness is built with -O2; keep the comparison fair.
+opt-level = 3

@@ -1,0 +1,89 @@
+{
+  "date": "2027-01-01",
+  "product": "Ae_sep_color",
+  "purpose": "Issue #6 verdict: drift-robust paired (interleaved) A/B of the Rust core vs the ref harness on the quiet CI runner; plus the criterion (unpaired, continuation) medians from the same run",
+  "environment": {
+    "os": "GitHub Actions ubuntu-latest (ubuntu-24.04, Linux x86_64)",
+    "ci": {
+      "workflow": "core.yml",
+      "run_id": 53130504156,
+      "run_url": "https://github.com/rebuildup/Ae_sep_color/actions/runs/53130504156",
+      "trigger": "gh workflow run core.yml --ref 6 -f bench=true",
+      "ref": "branch 6 @ e0dc7dc"
+    }
+  },
+  "command": "cd core && cargo bench --features ref --bench paired (after --bench kernel)",
+  "method": {
+    "paired": "rust and ref render the same case sample-by-sample alternately; verdict metric = median over pairs of (t_rust / t_ref) (multiplicative machine drift cancels)",
+    "criterion": "legacy layout of benches/kernel.rs (all rust cases, then all ref cases) for continuity with results_ci_53098169233.json"
+  },
+  "paired_results": [
+    {
+      "id": "line_heavy_d8/1080p",
+      "rust_median_ms": 3.768158,
+      "rust_min_ms": 3.757829,
+      "ref_median_ms": 4.25036,
+      "ref_min_ms": 4.237216,
+      "paired_ratio_median": 0.887628
+    },
+    {
+      "id": "line_heavy_d8/4k",
+      "rust_median_ms": 15.000598,
+      "rust_min_ms": 14.973597,
+      "ref_median_ms": 16.929696,
+      "ref_min_ms": 16.904289,
+      "paired_ratio_median": 0.886339
+    },
+    {
+      "id": "line_heavy_d32/1080p",
+      "rust_median_ms": 4.243828,
+      "rust_min_ms": 4.192782,
+      "ref_median_ms": 5.428293,
+      "ref_min_ms": 5.354997,
+      "paired_ratio_median": 0.783312
+    },
+    {
+      "id": "line_heavy_d32/4k",
+      "rust_median_ms": 16.829188,
+      "rust_min_ms": 16.66982,
+      "ref_median_ms": 21.523408,
+      "ref_min_ms": 21.418262,
+      "paired_ratio_median": 0.782611
+    },
+    {
+      "id": "circle_light_d8/1080p",
+      "rust_median_ms": 0.361185,
+      "rust_min_ms": 0.336719,
+      "ref_median_ms": 0.372447,
+      "ref_min_ms": 0.344103,
+      "paired_ratio_median": 0.96755
+    },
+    {
+      "id": "circle_light_d8/4k",
+      "rust_median_ms": 3.286277,
+      "rust_min_ms": 3.059483,
+      "ref_median_ms": 3.30978,
+      "ref_min_ms": 3.161333,
+      "paired_ratio_median": 0.992832
+    }
+  ],
+  "criterion_medians_same_run": [
+    { "id": "kernel_rust/circle_light_d8/1080p", "median_ms": 0.29195 },
+    { "id": "kernel_rust/circle_light_d8/4k", "median_ms": 3.1079 },
+    { "id": "kernel_ref/circle_light_d8/1080p", "median_ms": 0.3685 },
+    { "id": "kernel_ref/circle_light_d8/4k", "median_ms": 3.0698 },
+    { "id": "kernel_rust/line_heavy_d8/1080p", "median_ms": 3.8063 },
+    { "id": "kernel_rust/line_heavy_d8/4k", "median_ms": 15.116 },
+    { "id": "kernel_ref/line_heavy_d8/1080p", "median_ms": 4.2552 },
+    { "id": "kernel_ref/line_heavy_d8/4k", "median_ms": 17.018 },
+    { "id": "kernel_rust/line_heavy_d32/1080p", "median_ms": 4.2431 },
+    { "id": "kernel_ref/line_heavy_d32/1080p", "median_ms": 5.3209 },
+    { "id": "kernel_rust/line_heavy_d32/4k", "median_ms": 17.07 },
+    { "id": "kernel_ref/line_heavy_d32/4k", "median_ms": 21.142 }
+  ],
+  "verdict": {
+    "circle_light_d8_4k": "paired_ratio_median 0.9928 (rust 0.7% faster): parity, well inside the old implementation's iteration spread -> regression resolved as a measurement artifact (ADR-0005 §6)",
+    "continuity_check": "same-run criterion (unpaired) shows circle 4K at -1.2% (3.108 vs 3.070 ms) where run 53098169233 showed -8.9% with the same kernel and the same instrument; run-to-run runner drift, not a kernel difference",
+    "line_heavy": "improvements maintained: paired ratios 0.888/0.886 (d8) and 0.783/0.783 (d32); criterion medians +10.4%..+20.3% shorter"
+  }
+}

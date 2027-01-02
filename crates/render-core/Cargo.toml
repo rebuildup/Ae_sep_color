@@ -1,0 +1,32 @@
+[package]
+name = "render-core"
+version = "0.1.0"
+edition = "2021"
+description = "sep_color render core: AE-independent, bit-compatible port of the legacy kernel"
+license = "proprietary"
+publish = false
+
+[features]
+# Build the C++ reference harness (ref/, requires make + g++) and expose its
+# bench FFI. Golden tests use the committed fixtures, so normal builds and
+# `cargo test` do NOT need a C++ toolchain.
+ref = []
+
+[dependencies]
+
+[dev-dependencies]
+render-ffi = { path = "../render-ffi" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "kernel"
+harness = false
+required-features = ["ref"]
+
+[[bench]]
+name = "paired"
+harness = false
+required-features = ["ref"]

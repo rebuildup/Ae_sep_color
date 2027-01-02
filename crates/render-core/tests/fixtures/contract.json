@@ -1,0 +1,77 @@
+{
+  "pipl": {
+    "resource_id": 16000,
+    "name": "sep_color",
+    "category": "361do_plugins",
+    "match_name": "361do_sep_color",
+    "entry_point": "EffectMain",
+    "ae_pipl_version": [2, 0],
+    "ae_effect_version_literal": "0x00090001",
+    "ae_effect_version_meaning": "PF_VERSION(1, 2, 0, PF_Stage_DEVELOP, 1)",
+    "out_flags_literal": "0x02000000",
+    "out_flags_meaning": "PF_OutFlag_DEEP_COLOR_AWARE",
+    "out_flags2_literal": "0x08000001",
+    "out_flags2_meaning": "PF_OutFlag2_SUPPORTS_THREADED_RENDERING | PF_OutFlag2_FLOAT_COLOR_AWARE",
+    "support_url": "https://x.com/361do_sleep"
+  },
+  "registration": {
+    "function": "PluginDataEntryFunction2",
+    "name": "sep_color",
+    "match_name": "361do sep_color",
+    "category": "361do_plugins",
+    "entry_point": "EffectMain",
+    "note": "match_name here differs from the PiPL '361do_sep_color' (pre-existing inconsistency, preserved as-is)"
+  },
+  "version": {
+    "major": 1,
+    "minor": 2,
+    "bug": 0,
+    "stage": "PF_Stage_DEVELOP",
+    "build": 1
+  },
+  "params": [
+    { "id": 0, "name": "Input", "type": "layer" },
+    { "id": 1, "name": "Anchor Point", "type": "point", "default": [50, 50] },
+    { "id": 2, "name": "Mode", "type": "popup", "option_count": 2, "default": 1, "options": ["Line", "Circle"] },
+    { "id": 3, "name": "Angle", "type": "angle", "default_deg": 0 },
+    {
+      "id": 4,
+      "name": "Radius",
+      "type": "float_slider",
+      "valid_min": 0.0,
+      "valid_max": 3000.0,
+      "slider_min": 0.0,
+      "slider_max": 500.0,
+      "step": 100.0,
+      "precision": "integer",
+      "default": 0.0,
+      "default_source": "zero-initialized PF_ParamDef (PF_ADD_FLOAT_SLIDERX takes no default argument)"
+    },
+    { "id": 5, "name": "Color", "type": "color", "default": [255, 0, 0] }
+  ],
+  "num_params": 6,
+  "depths": {
+    "bit8": true,
+    "bit16": true,
+    "bit32_float": true,
+    "dispatch": [
+      "not PF_WORLD_IS_DEEP && world_flags & PF_WorldFlag_FLOAT(0x2) -> 32bpp",
+      "PF_WORLD_IS_DEEP(world_flags & PF_WorldFlag_DEEP=0x1) -> 16bpp",
+      "else -> 8bpp"
+    ]
+  },
+  "render_paths": {
+    "line_mode": "mode==1: full-frame iterate (every pixel visited)",
+    "circle_mode": "mode!=1: PF_COPY input->output, then iterate bbox only; bbox may be inverted/empty (no-op)",
+    "mode_semantics": "kernel checks mode==1 only; every other value behaves as Circle"
+  },
+  "kernel_constants": {
+    "pi_literal": "3.14159265358979323846f",
+    "edge_width_literal": "0.70710678118654752440f",
+    "coverage_epsilon": 0.0001,
+    "coverage_full": 0.9999,
+    "color_scale_8_to_16": "32768.0f / 255.0f",
+    "color_round_offset_16": 127.0,
+    "color_scale_8_to_float": "1.0f / 255.0f"
+  }
+}
