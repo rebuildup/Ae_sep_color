@@ -1,18 +1,39 @@
 # On-demand verification entry points (NOT part of the per-push gate).
 #
-# Both jobs require the AE SDK, which CI downloads with the secret
-# `AE_SDK_DOWNLOAD_TOKEN`. That token is currently expired (user action
-# required; see docs/adr/ADR-0003-verification-plan.md), so these jobs are
-# expected to fail at the SDK step until the token is restored. Until then
-# every run is recorded as NOT_RUN — never treated as success or as evidence.
+# aexlo-compare is REAL verification: on dispatch it downloads the prebuilt
+# OLD and NEW sep_color binaries from the `verify-artifacts` prerelease,
+# renders the fixed cases (verify/aexlo/cases.json) under the aexlo runtime
+# on macOS arm64, and fails the job on any render error or pixel diff.
+# Missing assets fail at `gh release download` — there is no silent pass.
+# The SHAs the binaries were built from are recorded in the release's
+# manifest.txt (printed by the download step) and echoed from the
+# old_sha / new_sha dispatch inputs.
 #
-# ae-a8n (real-After-Effects verification) needs an AE host, which CI does
-# not have: it stays a documented manual procedure under verify/ae-a8n/.
+# Windows leg: absent on purpose. verify-artifacts currently publishes only
+# macOS binaries (old-plugin-macos.zip / new-plugin-macos.zip); a Windows
+# aexlo leg would have no input. Add it when Windows artifacts are published.
+#
+# Still honest NOT_RUN:
+# - In-CI SDK builds remain impossible: AE_SDK_DOWNLOAD_TOKEN is expired
+#   (see docs/adr/ADR-0003-verification-plan.md). This job sidesteps the SDK
+#   by consuming prebuilt binaries; it does not prove the SDK build works.
+# - ae-a8n (real-After-Effects verification) needs an AE host, which CI does
+#   not have: it stays a documented manual procedure under verify/ae-a8n/.
 
 name: verify
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_tag:
+        description: "Release tag holding the old/new plugin binaries"
+        default: "verify-artifacts"
+      old_sha:
+        description: "Baseline SHA the OLD binary was built from (see manifest.txt)"
+        required: false
+      new_sha:
+        description: "Candidate SHA the NEW binary was built from (see manifest.txt)"
+        required: false
 
 permissions:
   contents: read
@@ -22,33 +43,73 @@ jobs:
   # input (this workflow file only exists on non-default branches until it
   # lands, so it cannot be dispatched from them; core.yml can).
 
-  # Old vs candidate binary comparison on the aexlo runtime
-  # (win x64 / mac arm64 matrix). Requires the AE SDK for building both
-  # binaries -> blocked on AE_SDK_DOWNLOAD_TOKEN.
+  # Old vs candidate binary comparison on the aexlo runtime (mac arm64).
+  # Consumes prebuilt binaries from the artifact_tag prerelease; no SDK and
+  # no in-CI compile of the plugin is needed or claimed.
   aexlo-compare:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # the OLD binary is built from the baseline SHA
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Fetch the AE SDK 25.6 (requires AE_SDK_DOWNLOAD_TOKEN)
-        run: echo "See docs/adr/ADR-0003-verification-plan.md; this step fails until the token is restored"
+      - name: Record requested provenance
+        run: |
+          echo "artifact_tag: ${{ inputs.artifact_tag }}"
+          echo "old_sha:      ${{ inputs.old_sha }}"
+          echo "new_sha:      ${{ inputs.new_sha }}"
 
-      # NOTE: the steps below are the intended flow. They are exercised for
-      # the first time when the SDK token is restored; aexlo API drift is
-      # fixed then (verify/aexlo/README.md).
-      #
-      # - Build the CANDIDATE plugin from HEAD (cargo build --release in
-      #   crates/, then the platform project build).
-      # - Check out the baseline SHA (recorded in the PR body) into old/ and
-      #   build the OLD plugin.
-      # - cargo run --release -p aexlo-compare -- render (old, then new) and
-      #   compare, with the timeout classification from verify/aexlo/README.md.
+      - name: Download verify-artifacts binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.artifact_tag }}" \
+            -R ${{ github.repository }} \
+            -p 'old-plugin-macos.zip' \
+            -p 'new-plugin-macos.zip' \
+            -p 'manifest.txt' \
+            -D verify-artifacts --clobber
+          echo "--- manifest.txt ---"
+          cat verify-artifacts/manifest.txt
+
+      - name: Unpack plugin bundles
+        run: |
+          mkdir -p .tmp/aexlo-old .tmp/aexlo-new
+          unzip -q verify-artifacts/old-plugin-macos.zip -d .tmp/aexlo-old
+          unzip -q verify-artifacts/new-plugin-macos.zip -d .tmp/aexlo-new
+          find .tmp -name '*.plugin' -print
+
+      - name: Build aexlo compare driver
+        working-directory: verify/aexlo
+        run: cargo build --release --locked
+
+      - name: Render OLD and NEW binaries (separate processes)
+        working-directory: verify/aexlo
+        timeout-minutes: 20
+        run: |
+          cargo run --release --locked -- render \
+            --plugin ../../.tmp/aexlo-old/sep_color.plugin \
+            --label old --outdir ../../.tmp/aexlo-out-old
+          cargo run --release --locked -- render \
+            --plugin ../../.tmp/aexlo-new/sep_color.plugin \
+            --label new --outdir ../../.tmp/aexlo-out-new
+
+      - name: Compare renders
+        working-directory: verify/aexlo
+        run: |
+          cargo run --release --locked -- compare \
+            --old ../../.tmp/aexlo-out-old \
+            --new ../../.tmp/aexlo-out-new \
+            | tee ../../.tmp/aexlo-compare.txt
+
+      - name: Upload comparison report and raw dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aexlo-compare-${{ github.run_id }}
+          path: |
+            .tmp/aexlo-out-old/
+            .tmp/aexlo-out-new/
+            .tmp/aexlo-compare.txt
+          if-no-files-found: warn
