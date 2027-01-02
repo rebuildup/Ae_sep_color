@@ -1,17 +1,17 @@
 # verify/ — 検証入口
 
 検証レイヤ・入口・対象・失敗分類・NOT_RUN基準は
-`docs/adr/0003-verification-plan.md` を参照。Issue #1 では入口雛形のみだった
+`docs/adr/ADR-0003-verification-plan.md` を参照。Issue #1 では入口雛形のみだった
 中身を、Issue #4（描画コア移行・最適化）で実装した。
 
 ## 構成
 
 | path | 役割 | 状態 |
 | --- | --- | --- |
-| `golden/` | 旧カーネル（ref harness, -O2）が生成した固定入力と期待値のraw dump + manifest.json。**49エントリ全深度でRustコアとバイト完全一致**（`core/render-core/tests/golden.rs`、CIで再生成照合） | 実装済み |
+| `golden/` | 旧カーネル（ref harness, -O2）が生成した固定入力と期待値のraw dump + manifest.json。**49エントリ全深度でRustコアとバイト完全一致**（`crates/render-core/tests/golden.rs`、CIで再生成照合） | 実装済み |
 | `aexlo/` | 旧SHA版と候補版のバイナリを別プロセスでロードし同一入力描画・差分比較するドライバ（aexlo使用、win x64 / mac arm64 専用） | 実装済み（aexlo `=0.4.0` pin、監督裁定2027-01-01。**compileはCI aexlo-check jobでgreen**、描画実行はwin/macのみ = 本環境ではNOT_RUN） |
 | `ae-a8n/` | 実AE手順スクリプト（`run.sh`）と期待結果（`expected-results.md`） | 実装済み（AE入りホスト必要 = 本環境ではNOT_RUN） |
-| `bench/` | criterion kernel bench（`core/render-core/benches/kernel.rs`）の結果集計（`aggregate.ts`）と保存済み結果（`results-*.json`） | 実装済み |
+| `bench/` | criterion kernel bench（`crates/render-core/benches/kernel.rs`）の結果集計（`aggregate.ts`）と保存済み結果（`results_*.json`） | 実装済み |
 
 ## 使い方
 
@@ -19,7 +19,7 @@
 mise run test:core     # fmt/clippy/test(debug+release) — SDK不要
 mise run golden:check  # golden再生成がコミット済みfixturesとbyte一致することを確認
 mise run bench:core    # Rust core vs ref harness (make+g++が必要)
-bun verify/bench/aggregate.ts core/target/criterion verify/bench/results-<date>.json
+bun verify/bench/aggregate.ts target/criterion verify/bench/results_<date>.json
 ```
 
 ## 境界（重要）

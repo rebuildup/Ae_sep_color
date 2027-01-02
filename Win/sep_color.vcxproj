@@ -150,7 +150,7 @@
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <TargetMachine>MachineX64</TargetMachine>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
@@ -161,7 +161,7 @@
     </Bscmake>
     <PreBuildEvent>
       <Message>Building the Rust render core (render_ffi staticlib)</Message>
-      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\Cargo.toml"</Command>
     </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
@@ -216,7 +216,7 @@
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <ModuleDefinitionFile>sep_color.def</ModuleDefinitionFile>
@@ -226,7 +226,7 @@
     </Bscmake>
     <PreBuildEvent>
       <Message>Building the Rust render core (render_ffi staticlib)</Message>
-      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\Cargo.toml"</Command>
     </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
@@ -283,7 +283,7 @@
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <TargetMachine>MachineX64</TargetMachine>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
@@ -294,7 +294,7 @@
     </Bscmake>
     <PreBuildEvent>
       <Message>Building the Rust render core (render_ffi staticlib)</Message>
-      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\Cargo.toml"</Command>
     </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>
@@ -350,7 +350,7 @@
       <DataExecutionPrevention>
       </DataExecutionPrevention>
       <AdditionalDependencies>render_ffi.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(SolutionDir)..\core\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\target\release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <ImportLibrary>$(IntDir)/$(TargetName).lib</ImportLibrary>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <ModuleDefinitionFile>sep_color.def</ModuleDefinitionFile>
@@ -360,7 +360,7 @@
     </Bscmake>
     <PreBuildEvent>
       <Message>Building the Rust render core (render_ffi staticlib)</Message>
-      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\core\Cargo.toml"</Command>
+      <Command>cargo build --release --manifest-dir "$(SolutionDir)..\Cargo.toml"</Command>
     </PreBuildEvent>
     <PostBuildEvent>
     </PostBuildEvent>

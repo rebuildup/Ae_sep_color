@@ -1,7 +1,7 @@
-// Aggregate criterion bench results into verify/bench/results-<date>.json.
+// Aggregate criterion bench results into verify/bench/results_<date>.json.
 //
 // Usage: bun verify/bench/aggregate.ts <criterion-dir> <out-json>
-//   <criterion-dir>  e.g. core/target/criterion
+//   <criterion-dir>  e.g. target/criterion
 //
 // Reads <dir>/<group>/<bench>/new/{estimates.json,sample.json}; reports the
 // median (criterion point estimate) and a p95 computed from the per-sample
@@ -136,7 +136,7 @@ const out = {
     rustc: "1.101.0 (4fe83d837 2026-12-22)",
     ref_build: "make -C ref lib (g++ 14.2, -O2, extracted old kernel)",
   },
-  command: "cd core && cargo bench --features ref --bench kernel",
+  command: "cargo bench --features ref --bench kernel",
   warmup: "criterion default 3.0s per benchmark; sample sizes: 1080p=30, 4k=10",
   results,
   comparison,

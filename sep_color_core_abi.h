@@ -1,8 +1,8 @@
 // sep_color render-core C ABI (host-side declaration).
 //
-// Implementation: core/render-ffi (Rust staticlib/cdylib). The struct layouts
-// are pinned by core/render-core/tests/failure.rs (layout_pins_match_ref_abi)
-// and must stay identical to ref/ref_abi.h (reference harness).
+// Implementation: crates/render-ffi (Rust staticlib/cdylib). The struct layouts
+// are pinned by crates/render-core/tests/failure.rs (layout_pins_match_ref_abi)
+// and must stay identical to ref/kernel_abi.h (reference harness).
 //
 // Pixel bytes are in AE world order (alpha, red, green, blue) — the same
 // bytes the C++ host sees in PF_EffectWorld::data. No swizzling.
@@ -43,7 +43,7 @@ typedef struct AcBuffer {
 
 /* Kernel-unit parameters; the C++ host performs all unit conversion
  * (fixed point >> 16, angle to radians, downsample ratio) before calling.
- * See docs/spec/render-core-contract.md. */
+ * See docs/render-core-contract.md. */
 typedef struct AcParams {
     int32_t anchor_x;    /* (PF_PointParam >> 16) */
     int32_t anchor_y;
@@ -69,7 +69,7 @@ AcStatus sep_color_render_frame(const AcParams *params,
 #ifdef __cplusplus
 } /* extern "C" */
 
-/* Layout pins (mirrored on the Rust side: core/render-core/tests/failure.rs :: layout_pins_match_ref_abi). */
+/* Layout pins (mirrored on the Rust side: crates/render-core/tests/failure.rs :: layout_pins_match_ref_abi). */
 static_assert(sizeof(AcParams) == 32, "AcParams layout drift");
 static_assert(offsetof(AcParams, anchor_x) == 0, "AcParams layout drift");
 static_assert(offsetof(AcParams, anchor_y) == 4, "AcParams layout drift");

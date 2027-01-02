@@ -183,7 +183,7 @@ where
     let mut fx = Host::get()
         .load(plugin)
         .map_err(|e| format!("unimplemented-suite|load: {e}"))?;
-    // Parameter disk IDs (docs/spec/render-core-contract.md); aexlo's
+    // Parameter disk IDs (docs/render-core-contract.md); aexlo's
     // set_param index space is the plugin's own parameter order, where the
     // real parameters start at 1 — the same as the disk IDs here.
     fx.set_render_size(case.width, case.height);

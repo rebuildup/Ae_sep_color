@@ -1,10 +1,10 @@
 # SDK-free Rust core checks + golden fixture reproducibility.
 #
-# core/ landed in Issue #4 (render-core migration; optimization is one of
+# crates/ landed in Issue #4 (render-core migration; optimization is one of
 # its acceptance items), so all cargo steps now run unconditionally. The
 # golden fixtures under verify/golden/ are regenerated from the old-kernel
 # reference harness (make + g++, -O2) and must be byte-identical to the
-# committed files. See docs/adr/0003-verification-plan.md for the
+# committed files. See docs/adr/ADR-0003-verification-plan.md for the
 # verification plan and the rationale for keeping this SDK-free.
 #
 # Heavy benches (feature `ref`) run only via workflow_dispatch; the aexlo
@@ -15,6 +15,7 @@ name: core
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -23,9 +24,17 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -41,19 +50,15 @@ jobs:
           components: rustfmt, clippy
 
       - name: Format
-        working-directory: core
         run: cargo fmt --check
 
       - name: Clippy
-        working-directory: core
         run: cargo clippy --workspace -- -D warnings
 
       - name: Test (debug)
-        working-directory: core
         run: cargo test --workspace
 
       - name: Test (release)
-        working-directory: core
         run: cargo test --workspace --release
 
       # Cross-target check (supervision ruling 2027-01-01, mirrored from
@@ -61,7 +66,6 @@ jobs:
       # product target. Compile-only (SDK-free); catches E0433-style cfg
       # leaks across the workspace.
       - name: cargo check (aarch64 cross-target)
-        working-directory: core
         run: |
           rustup target add aarch64-unknown-linux-gnu
           cargo check --workspace --target aarch64-unknown-linux-gnu
@@ -74,6 +78,7 @@ jobs:
   # with the committed Cargo.lock (--locked).
   aexlo-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -85,7 +90,7 @@ jobs:
   # Rust core vs the old-kernel reference harness via FFI (make -C ref lib,
   # -O2). Triggered with `gh workflow run core.yml --ref <branch> -f bench=true`.
   # NOT part of the per-push gate (takes minutes; the dev-machine runs are in
-  # verify/bench/results-*.json).
+  # verify/bench/results_*.json).
   bench:
     if: github.event_name == 'workflow_dispatch' && inputs.bench
     runs-on: ubuntu-latest
@@ -94,23 +99,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Run criterion bench (rust core vs ref harness)
-        working-directory: core
         run: cargo bench --features ref --bench kernel
       - name: Show summary
-        run: find core/target/criterion -name estimates.json | sort
+        run: find target/criterion -name estimates.json | sort
       - uses: actions/upload-artifact@v4
         with:
           name: criterion-results
-          path: core/target/criterion/
+          path: target/criterion/
       # Issue #6: drift-robust paired (interleaved) A/B measurement. The
       # criterion layout measures the two implementations minutes apart, so
       # machine drift between the groups can masquerade as a difference on
       # memory-bound loads (circle_light 4K d8, ADR-0005 §3.5). The paired
       # bench interleaves the implementations sample-by-sample; its
-      # PAIRED_RESULTS line goes to verify/bench/results-ci-<run>-paired.json.
+      # PAIRED_RESULTS line goes to verify/bench/results_ci_<run>_paired.json.
       - name: Run paired A/B bench (rust vs ref, interleaved)
-        working-directory: core
-        run: cargo bench --features ref --bench paired | tee ../paired-bench.txt
+        run: cargo bench --features ref --bench paired | tee paired-bench.txt
       - name: Show paired summary
         run: grep -E "^line_|^circle_|PAIRED_RESULTS" paired-bench.txt
       - uses: actions/upload-artifact@v4
@@ -122,11 +125,11 @@ jobs:
   # because the `ref` feature builds the reference harness).
   clippy-all-targets:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - name: Clippy (all targets, ref feature)
-        working-directory: core
         run: cargo clippy --workspace --all-targets --features ref -- -D warnings

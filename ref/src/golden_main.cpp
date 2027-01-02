@@ -1,19 +1,21 @@
 // Golden generator for the sep_color render core.
 //
 // Builds fixed inputs, runs the OLD kernel (extracted verbatim into
-// build/old_kernel.inc) and dumps raw input/expected buffers plus a
+// build/snapshot_kernel.inc) and dumps raw input/expected buffers plus a
 // deterministic manifest.json for the Rust core equivalence tests.
 //
 // Usage: golden_main golden <outdir> <old_kernel_src>
-//   <outdir>            receives input/*.raw, expected/*.raw, manifest.json
-//   <old_kernel_src>    ref/old/sep_color.cpp (hashed into the manifest)
+//   <outdir>            receives cases/<case>/{input,expected}.d<depth>.raw
+//                       and manifest.json
+//   <old_kernel_src>    ref/snapshot/sep_color.cpp (hashed into the manifest)
 //
 // Raw dump format: little-endian, full rows including row padding, one file
-// per (case, depth): input/<case>.d<depth>.raw / expected/<case>.d<depth>.raw.
-#include "ae_stub/ae_stub.h"
+// per (case, depth): cases/<case>/input.d<depth>.raw and
+// cases/<case>/expected.d<depth>.raw.
+#include "ae_stub.h"
 
-#include "../ref_abi.h"
-#include "old_kernel_entry.h"
+#include "../kernel_abi.h"
+#include "snapshot_kernel_entry.h"
 
 #include <cinttypes>
 #include <cmath>
@@ -22,10 +24,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <sys/stat.h>
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// Deterministic PRNG (replicated in the Rust tests; see core/render-core
+// Deterministic PRNG (replicated in the Rust tests; see crates/render-core
 // tests/golden.rs).
 // ---------------------------------------------------------------------------
 static uint32_t lcg_next(uint32_t &s)
@@ -402,8 +405,7 @@ int main(int argc, char **argv)
         return 2;
     }
     const std::string outdir = argv[2];
-    const std::string input_dir = outdir + "/input";
-    const std::string expected_dir = outdir + "/expected";
+    const std::string cases_dir = outdir + "/cases";
     const std::string manifest_path = outdir + "/manifest.json";
 
     const std::string kernel_sha = sha256_file(argv[3]);
@@ -487,8 +489,19 @@ int main(int argc, char **argv)
                 return 1;
             }
 
-            const std::string in_path = input_dir + "/" + c.name + ".d" + std::to_string(depth) + ".raw";
-            const std::string exp_path = expected_dir + "/" + c.name + ".d" + std::to_string(depth) + ".raw";
+            const std::string case_dir = cases_dir + "/" + c.name;
+            if (mkdir(case_dir.c_str(), 0755) != 0) {
+                // EEXIST is fine: `make golden` regenerates into the same tree.
+                struct stat st;
+                if (stat(case_dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
+                    fprintf(stderr, "cannot create %s\n", case_dir.c_str());
+                    return 1;
+                }
+            }
+            const std::string in_path =
+                case_dir + "/input.d" + std::to_string(depth) + ".raw";
+            const std::string exp_path =
+                case_dir + "/expected.d" + std::to_string(depth) + ".raw";
             write_file(in_path, in_buf, in_len);
             write_file(exp_path, out_a, out_len);
 
@@ -516,9 +529,11 @@ int main(int argc, char **argv)
                      c.mode, c.angle_deg, c.anchor_x, c.anchor_y, c.radius, c.color_r, c.color_g, c.color_b,
                      c.dsx_num, c.dsx_den, c.dsy_num, c.dsy_den);
             manifest += line;
-            snprintf(line, sizeof(line), "    \"input_file\": \"input/%s.d%d.raw\",\n", json_escape(c.name).c_str(), depth);
+            snprintf(line, sizeof(line), "    \"input_file\": \"cases/%s/input.d%d.raw\",\n",
+                     json_escape(c.name).c_str(), depth);
             manifest += line;
-            snprintf(line, sizeof(line), "    \"expected_file\": \"expected/%s.d%d.raw\",\n", json_escape(c.name).c_str(), depth);
+            snprintf(line, sizeof(line), "    \"expected_file\": \"cases/%s/expected.d%d.raw\",\n",
+                     json_escape(c.name).c_str(), depth);
             manifest += line;
             snprintf(line, sizeof(line), "    \"sha256_input\": \"%s\",\n", sha256_hex(in_buf, in_len).c_str());
             manifest += line;
