@@ -11,6 +11,7 @@
 
 // Rust render core C ABI (see sep_color_core_abi.h / docs/render-core-contract.md).
 #include "sep_color_core_abi.h"
+#include "AE_EffectPixelFormat.h"
 
 // ---------------------------------------------------------------------------
 // Host layer (Issue #4: render-core migration)
@@ -207,12 +208,34 @@ static PF_Err Render(PF_InData *in_data, PF_OutData *out_data, PF_ParamDef *para
 {
 	(void)out_data;
 
-	// Depth detection: unchanged from the legacy implementation
-	// (32-bit float -> 16-bit deep -> 8-bit default).
+	// Depth detection: 32-bit float -> 16-bit deep -> 8-bit default.
+	// PF_WorldFlag_FLOAT (bit1) is unreliable — AE sets it (as
+	// PF_WorldFlag_WRITEABLE) on ordinary 8bpc output worlds, which made the
+	// legacy heuristic misdetect every writable 8bpc world as float and fed
+	// an 8bpp buffer to the 32bpp kernel path (Issue #16). The authoritative
+	// route is PF_GetPixelFormat == PF_PixelFormat_ARGB128; the world_flags
+	// check remains only as a fallback when the suite is unavailable.
 	bool is_32bit_float = false;
-	if (!PF_WORLD_IS_DEEP(output))
 	{
-		is_32bit_float = (output->world_flags & PF_WorldFlag_FLOAT) != 0;
+		PF_PixelFormat pixfmt = PF_PixelFormat_INVALID;
+		PF_WorldSuite2 *world_suiteP = NULL;
+		A_Err suite_err = in_data->pica_basicP->AcquireSuite(
+			kPFWorldSuite,
+			kPFWorldSuiteVersion2,
+			(const void**)&world_suiteP);
+		if (suite_err == A_Err_NONE && world_suiteP != NULL)
+		{
+			PF_Err fmt_err = world_suiteP->PF_GetPixelFormat(output, &pixfmt);
+			if (fmt_err == PF_Err_NONE)
+			{
+				is_32bit_float = (pixfmt == PF_PixelFormat_ARGB128);
+			}
+		}
+		if (!is_32bit_float && pixfmt == PF_PixelFormat_INVALID)
+		{
+			is_32bit_float = !PF_WORLD_IS_DEEP(output) &&
+				(output->world_flags & PF_WorldFlag_FLOAT) != 0;
+		}
 	}
 	const A_u_char depth = is_32bit_float ? 32 : (PF_WORLD_IS_DEEP(output) ? 16 : 8);
 
